@@ -1,0 +1,160 @@
+# Build the Admin Panels for Quick‑Book (Slot Booking Platform)
+
+## Platform Context
+Quick‑Book is a multi‑category booking platform (Hospitals, Salons, Hotels, Gyms, etc.). Users discover services, pre‑book a specific time slot by paying a small *platform fee* (₹20–₹50), and pay the *service fee* directly at the venue. The platform must ensure providers can manage their slots, handle walk‑ins, and enforce fair cancellation/no‑show policies. Two admin levels are required: **Provider (Business) Admin** and **Super Admin**.
+
+All features must align with the business rules already designed (see below). Build this as a responsive web application (mobile‑friendly), with role‑based access.
+
+---
+
+## 1. Business Rules Recap (embedded in both panels)
+
+### Platform Fee & Payment
+- User pays only the platform fee at booking. Service fee is paid at venue.
+- Cancellation policy:  
+  - >24 h before slot → full refund of platform fee.  
+  - 1–24 h before → 50% refund (or keep small processing charge).  
+  - <1 h / no‑show → no refund.  
+- Refund method: reverse transaction or wallet credit (configurable by Super Admin).
+
+### Lateness & No‑Show
+- Default grace period: 15 minutes. Provider can set custom *late arrival tolerance* (minutes).
+- If user arrives within grace period → booking honoured.
+- If late but provider can still serve → booking fulfilled, fee kept.
+- If user too late / not served → treated as no‑show.
+- No‑show fee split (Super Admin configurable): e.g., 50% to provider as “slot breakage compensation”, 50% platform.
+- Provider marks arrival status: *“User Arrived”* / *“No‑Show (Late)”* / *“No‑Show (Absent)”*.
+
+### Walk‑in Management
+- Providers can log walk‑in customers in real time: select service, duration, start time.
+- System must block the corresponding chair/slot from pre‑booking availability for that duration to prevent overbooking.
+- Pre‑booked customers always get priority at their reserved time; walk‑ins see wait adjustments.
+
+### User Strikes (No‑Show Penalties)
+- System tracks no‑shows per user.
+  - 2 no‑shows in 30 days → flag account.
+  - 3 no‑shows in 60 days → temporary booking suspension (Super Admin configurable) or higher platform fee on next booking.
+
+### Capacity & Resource Management
+- Each provider defines: number of service chairs/staff (“resources”), services offered with typical durations.
+- They set what percentage of capacity is open for pre‑books vs. walk‑ins (e.g., 1 chair for bookings, 1 chair for walk‑ins).
+- Booking availability is computed based on resources, existing pre‑bookings, and real‑time walk‑in logs.
+
+### Disputes
+- User can dispute a no‑show mark within 24 h. Super Admin reviews and can overrule.
+
+---
+
+## 2. Provider Admin Panel (each business owner/manager)
+
+### Authentication & Setup
+- Login with mobile/email + OTP.
+- On first login, complete business profile: name, category, address, city, latitude/longitude, contact, logo/images.
+- Set operating hours, holidays.
+
+### Dashboard Overview
+- Summary cards: Today’s bookings, tomorrow’s bookings, walk‑ins logged, no‑shows, earnings from platform fee splits (if compensation enabled).
+- Quick actions: log walk‑in, view upcoming schedule, manage services.
+
+### Slot & Availability Management
+- **Services CRUD:** Add/remove services (e.g., “Haircut – 30 min”, “Facial – 45 min”). Assign resources/staff to services.
+- **Resource Management:** Define number of parallel stations (e.g., 3 hairdressers). Assign services to each.
+- **Booking Window:** Set how far in advance bookings can be made (e.g., 7 days).
+- **Capacity Split:** Configure % of capacity reserved for pre‑bookings. The rest remains for walk‑ins.
+- **Block Dates/Times:** Manually block slots (e.g., staff leave).
+- **Late Tolerance:** Set custom grace period (default 15 min). Override platform default.
+
+### Real‑Time Walk‑In Logging
+- “Walk‑in Arrived” button. Select service, start time (auto‑filled to now), estimated duration. The system automatically marks the corresponding resource as busy and removes future overlapping slots from bookability.
+- Option to mark a walk‑in as “completed” or “cancelled”.
+
+### Booking Management
+- **Upcoming Bookings:** List view, sorted by time. Show user name, contact, service, slot time, payment status, platform fee collected.
+- **Arrival Actions:** For each upcoming booking (after slot start time), two buttons appear:  
+  - “User Arrived” – marks fulfilled, records no‑show status as false.  
+  - “No‑Show” → sub‑options: “No‑Show (Late)” or “No‑Show (Absent)”. After marking, if compensation is enabled, the provider’s account is credited the split amount.
+- **Booking History:** Past bookings, searchable by date/phone.
+
+### No‑Show & Compensation Reports
+- List of no‑shows with date, user, amount retained, compensation earned.
+- Summary of total compensation credited (if applicable).
+
+### Notifications & Reminders
+- Provider can opt to receive alerts for new bookings, cancellations.
+- (System sends automated reminders to users – provider doesn’t need to configure this; Super Admin enables/disable globally.)
+
+### Profile & Settings
+- Edit business info, photos, bank details for any future payout of compensation.
+- Change password/logout.
+
+---
+
+## 3. Super Admin Panel
+
+This panel gives full control over the entire platform – users, providers, bookings, financials, and system configuration.
+
+### Global Dashboard
+- Total registered users, active providers, bookings today, revenue from platform fees, cancellation rate, no‑show rate.
+- Graphs: Daily bookings, revenue trend, category‑wise performance.
+- Quick access to pending disputes.
+
+### User Management
+- List/search all users by name, phone, email.
+- View user’s booking history, no‑show count, strike status.
+- Actions:
+  - **Suspend/Activate** user account.
+  - **Adjust/Reset no‑show strikes** manually.
+  - **Issue refund manually** for any booking (with reason).
+  - **Delete user** (anonymise data).
+  - Impersonate (log in as user to help troubleshoot – optional).
+
+### Provider (Business) Management
+- List/search all businesses by name, category, city.
+- View provider’s dashboard, bookings, revenue, no‑show compensation owed.
+- Actions:
+  - **Approve/Reject** new provider registrations.
+  - **Suspend/Delist** a provider.
+  - **Edit provider details** (override any field, e.g., if they made a mistake).
+  - **Configure compensation split** per provider or globally (default 50:50).
+  - **Adjust fees** for a specific provider (e.g., lower provider’s booking fee if in a promotion).
+
+### Booking Management
+- Global list of all bookings with filters: date, status (upcoming, completed, cancelled, no‑show), provider, user.
+- **Manual Override**: Cancel a booking on behalf of user/provider, force‑refund or force‑no‑refund (with reason log).
+- **Resolve Disputes**: When a user disputes a no‑show, Super Admin sees booking details, user claim, provider action. Can mark as “Dispute Resolved – Refund Granted” or “Dispute Rejected”. System logs all admin actions.
+
+### Financials & Platform Fee Control
+- Set default platform fee per category (e.g., Hospital ₹20, Salon ₹20, Gym ₹30). Override for specific providers.
+- Define cancellation refund logic (percentage for 1‑24 h, full refund before 24 h, etc.) – although currently fixed, make it adjustable.
+- View all transactions (platform fees collected), total revenue, refunds given.
+- Payout management (if providers receive compensation): generate batch report for manual payout or integration with payment gateway.
+
+### System Configuration
+- **Grace period** default (global, can be overridden by provider).
+- **No‑show strike thresholds**: define number of strikes and window (days) before suspension or fee increase.
+- **Reminder templates**: SMS/push notifications timing (e.g., 2 h before, 1 h before). Enable/disable.
+- **Dispute window**: hours within which a user can raise a no‑show dispute.
+- **Platform Guarantee**: set the maximum wait time after which user gets fee refund (e.g., 15 min); enable/disable this feature per provider.
+
+### Audit Logs
+- Every critical action (Super Admin actions, refunds, disputes resolved, suspensions) is logged with timestamp, admin ID, and description. Viewable and searchable by Super Admin.
+
+### Security & Roles
+- Only Super Admin can access this panel. Multiple Super Admin accounts can be created by an existing Super Admin.
+- All actions are authenticated and validated on server.
+
+---
+
+## 4. Technical Requirements
+- **Frontend**: React (or framework of choice) with a clean, responsive dashboard UI. Mobile‑first for staff using a tablet/phone.
+- **Backend**: RESTful API, database with proper concurrency handling for slot booking (prevent double‑booking).
+- **Real‑time updates**: Use WebSockets or polling so provider dashboard reflects new bookings/walk‑ins without manual refresh.
+- **Notifications**: Integrate with Firebase Cloud Messaging / SMS gateway (e.g., Twilio) for reminders.
+- **Payment integration**: UPI/card support (Razorpay, PhonePe) for platform fee collection. Refunds must be supported via API.
+- **Security**: Role‑based access, HTTPS, JWT tokens, input validation.
+
+---
+
+## 5. Deliverables
+- Two fully functional admin panels (Provider & Super Admin) implementing all above features.
+- Documentation for users (providers) on how to use the walk‑in logging, capacity settings, and booking management.

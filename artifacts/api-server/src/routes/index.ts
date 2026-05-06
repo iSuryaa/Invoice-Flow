@@ -1,8 +1,42 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import authRouter from "./auth";
+import providerDashboardRouter from "./provider-dashboard";
+import providerServicesRouter from "./provider-services";
+import providerResourcesRouter from "./provider-resources";
+import providerBookingsRouter from "./provider-bookings";
+import providerWalkinsRouter from "./provider-walkins";
+import providerSlotsRouter from "./provider-slots";
+import providerSettingsRouter from "./provider-settings";
+import superDashboardRouter from "./super-dashboard";
+import superUsersRouter from "./super-users";
+import superProvidersRouter from "./super-providers";
+import superBookingsRouter from "./super-bookings";
+import superDisputesRouter from "./super-disputes";
+import superFinancialsRouter from "./super-financials";
+import superConfigRouter from "./super-config";
+import superAuditRouter from "./super-audit";
+import superAdminsRouter from "./super-admins";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
+router.use(providerDashboardRouter);
+router.use(providerServicesRouter);
+router.use(providerResourcesRouter);
+router.use(providerBookingsRouter);
+router.use(providerWalkinsRouter);
+router.use(providerSlotsRouter);
+router.use(providerSettingsRouter);
+router.use(superDashboardRouter);
+router.use(superUsersRouter);
+router.use(superProvidersRouter);
+router.use(superBookingsRouter);
+router.use(superDisputesRouter);
+router.use(superFinancialsRouter);
+router.use(superConfigRouter);
+router.use(superAuditRouter);
+router.use(superAdminsRouter);
 
 export default router;

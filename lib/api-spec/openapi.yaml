@@ -3,20 +3,50 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: QuickBook platform API — covers health, provider admin, and super admin operations
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: provider-dashboard
+    description: Provider admin dashboard
+  - name: services
+    description: Provider service management
+  - name: resources
+    description: Provider resource/staff management
+  - name: bookings
+    description: Booking management
+  - name: walkins
+    description: Walk-in management
+  - name: slots
+    description: Slot and availability management
+  - name: provider-settings
+    description: Provider settings and profile
+  - name: super-dashboard
+    description: Super admin dashboard
+  - name: users
+    description: Super admin user management
+  - name: providers
+    description: Super admin provider management
+  - name: disputes
+    description: Dispute management
+  - name: financials
+    description: Financial management
+  - name: system-config
+    description: System configuration
+  - name: audit-logs
+    description: Audit log access
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +54,1145 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── AUTH ───────────────────────────────────────────────────────────────────
+
+  /auth/login:
+    post:
+      operationId: adminLogin
+      tags: [auth]
+      summary: Login for admin users (provider or super admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: adminLogout
+      tags: [auth]
+      summary: Logout current admin
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/me:
+    get:
+      operationId: getAuthMe
+      tags: [auth]
+      summary: Get current authenticated user info
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
+  # ─── PROVIDER DASHBOARD ─────────────────────────────────────────────────────
+
+  /provider/dashboard:
+    get:
+      operationId: getProviderDashboard
+      tags: [provider-dashboard]
+      summary: Get provider dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderDashboardStats"
+
+  /provider/dashboard/upcoming:
+    get:
+      operationId: getProviderUpcomingBookings
+      tags: [provider-dashboard]
+      summary: Get today's upcoming bookings for quick view
+      responses:
+        "200":
+          description: Upcoming bookings list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Booking"
+
+  # ─── SERVICES ───────────────────────────────────────────────────────────────
+
+  /provider/services:
+    get:
+      operationId: listProviderServices
+      tags: [services]
+      summary: List all services for the provider
+      responses:
+        "200":
+          description: List of services
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Service"
+    post:
+      operationId: createProviderService
+      tags: [services]
+      summary: Create a new service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateServiceRequest"
+      responses:
+        "201":
+          description: Service created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+
+  /provider/services/{serviceId}:
+    get:
+      operationId: getProviderService
+      tags: [services]
+      summary: Get a specific service
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Service details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+    patch:
+      operationId: updateProviderService
+      tags: [services]
+      summary: Update a service
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateServiceRequest"
+      responses:
+        "200":
+          description: Updated service
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+    delete:
+      operationId: deleteProviderService
+      tags: [services]
+      summary: Delete a service
+      parameters:
+        - name: serviceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ─── RESOURCES ──────────────────────────────────────────────────────────────
+
+  /provider/resources:
+    get:
+      operationId: listProviderResources
+      tags: [resources]
+      summary: List all resources (staff/chairs) for the provider
+      responses:
+        "200":
+          description: List of resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Resource"
+    post:
+      operationId: createProviderResource
+      tags: [resources]
+      summary: Create a new resource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateResourceRequest"
+      responses:
+        "201":
+          description: Resource created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resource"
+
+  /provider/resources/{resourceId}:
+    patch:
+      operationId: updateProviderResource
+      tags: [resources]
+      summary: Update a resource
+      parameters:
+        - name: resourceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateResourceRequest"
+      responses:
+        "200":
+          description: Updated resource
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Resource"
+    delete:
+      operationId: deleteProviderResource
+      tags: [resources]
+      summary: Delete a resource
+      parameters:
+        - name: resourceId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ─── BOOKINGS (PROVIDER) ────────────────────────────────────────────────────
+
+  /provider/bookings:
+    get:
+      operationId: listProviderBookings
+      tags: [bookings]
+      summary: List provider bookings with filters
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [upcoming, completed, cancelled, no_show]
+        - name: date
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Booking"
+
+  /provider/bookings/{bookingId}:
+    get:
+      operationId: getProviderBooking
+      tags: [bookings]
+      summary: Get a specific booking
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Booking details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+
+  /provider/bookings/{bookingId}/arrive:
+    post:
+      operationId: markBookingArrived
+      tags: [bookings]
+      summary: Mark user as arrived for a booking
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Booking updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+
+  /provider/bookings/{bookingId}/noshow:
+    post:
+      operationId: markBookingNoShow
+      tags: [bookings]
+      summary: Mark booking as no-show
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoShowRequest"
+      responses:
+        "200":
+          description: Booking updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+
+  /provider/noshow-report:
+    get:
+      operationId: getProviderNoShowReport
+      tags: [bookings]
+      summary: Get no-show report with compensation summary
+      responses:
+        "200":
+          description: No-show report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoShowReport"
+
+  # ─── WALK-INS ───────────────────────────────────────────────────────────────
+
+  /provider/walkins:
+    get:
+      operationId: listProviderWalkins
+      tags: [walkins]
+      summary: List walk-ins for today
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of walk-ins
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WalkIn"
+    post:
+      operationId: createProviderWalkin
+      tags: [walkins]
+      summary: Log a new walk-in customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWalkInRequest"
+      responses:
+        "201":
+          description: Walk-in created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalkIn"
+
+  /provider/walkins/{walkinId}:
+    patch:
+      operationId: updateProviderWalkin
+      tags: [walkins]
+      summary: Update walk-in status (completed/cancelled)
+      parameters:
+        - name: walkinId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWalkInRequest"
+      responses:
+        "200":
+          description: Walk-in updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalkIn"
+
+  # ─── SLOTS ──────────────────────────────────────────────────────────────────
+
+  /provider/availability:
+    get:
+      operationId: getProviderAvailability
+      tags: [slots]
+      summary: Get availability calendar for a date range
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Availability data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilityResponse"
+
+  /provider/slots/block:
+    post:
+      operationId: blockProviderSlots
+      tags: [slots]
+      summary: Block a time slot or date range
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockSlotRequest"
+      responses:
+        "200":
+          description: Slots blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /provider/slots/unblock/{blockId}:
+    delete:
+      operationId: unblockProviderSlot
+      tags: [slots]
+      summary: Remove a block
+      parameters:
+        - name: blockId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Unblocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ─── PROVIDER SETTINGS ──────────────────────────────────────────────────────
+
+  /provider/profile:
+    get:
+      operationId: getProviderProfile
+      tags: [provider-settings]
+      summary: Get provider business profile
+      responses:
+        "200":
+          description: Provider profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+    patch:
+      operationId: updateProviderProfile
+      tags: [provider-settings]
+      summary: Update provider business profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProviderProfileRequest"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderProfile"
+
+  /provider/settings:
+    get:
+      operationId: getProviderSettings
+      tags: [provider-settings]
+      summary: Get provider operational settings
+      responses:
+        "200":
+          description: Provider settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderSettings"
+    patch:
+      operationId: updateProviderSettings
+      tags: [provider-settings]
+      summary: Update provider operational settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProviderSettingsRequest"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderSettings"
+
+  # ─── SUPER ADMIN DASHBOARD ──────────────────────────────────────────────────
+
+  /super/dashboard:
+    get:
+      operationId: getSuperAdminDashboard
+      tags: [super-dashboard]
+      summary: Get super admin platform-wide stats
+      responses:
+        "200":
+          description: Platform dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuperAdminDashboardStats"
+
+  /super/dashboard/revenue-trend:
+    get:
+      operationId: getSuperAdminRevenueTrend
+      tags: [super-dashboard]
+      summary: Get daily revenue trend for last 30 days
+      responses:
+        "200":
+          description: Revenue trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RevenueTrendPoint"
+
+  /super/dashboard/category-performance:
+    get:
+      operationId: getSuperAdminCategoryPerformance
+      tags: [super-dashboard]
+      summary: Get category-wise booking and revenue performance
+      responses:
+        "200":
+          description: Category performance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryPerformance"
+
+  # ─── USER MANAGEMENT (SUPER ADMIN) ─────────────────────────────────────────
+
+  /super/users:
+    get:
+      operationId: listSuperUsers
+      tags: [users]
+      summary: List all platform users
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, suspended, flagged]
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated user list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedUsers"
+
+  /super/users/{userId}:
+    get:
+      operationId: getSuperUser
+      tags: [users]
+      summary: Get user details with booking history and strike info
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+    patch:
+      operationId: updateSuperUser
+      tags: [users]
+      summary: Update user account (suspend/activate/adjust strikes)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+    delete:
+      operationId: deleteSuperUser
+      tags: [users]
+      summary: Delete (anonymise) user account
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /super/users/{userId}/refund:
+    post:
+      operationId: issueUserRefund
+      tags: [users]
+      summary: Issue a manual refund to a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueRefundRequest"
+      responses:
+        "200":
+          description: Refund issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ─── PROVIDER MANAGEMENT (SUPER ADMIN) ─────────────────────────────────────
+
+  /super/providers:
+    get:
+      operationId: listSuperProviders
+      tags: [providers]
+      summary: List all providers
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, pending, suspended, rejected]
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated provider list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedProviders"
+
+  /super/providers/{providerId}:
+    get:
+      operationId: getSuperProvider
+      tags: [providers]
+      summary: Get provider detail with stats
+      parameters:
+        - name: providerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Provider detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderDetail"
+    patch:
+      operationId: updateSuperProvider
+      tags: [providers]
+      summary: Update provider (approve/suspend/edit details/fee config)
+      parameters:
+        - name: providerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProviderRequest"
+      responses:
+        "200":
+          description: Updated provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderDetail"
+
+  # ─── BOOKINGS (SUPER ADMIN) ─────────────────────────────────────────────────
+
+  /super/bookings:
+    get:
+      operationId: listSuperBookings
+      tags: [bookings]
+      summary: List all platform bookings with filters
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [upcoming, completed, cancelled, no_show]
+        - name: providerId
+          in: query
+          schema:
+            type: integer
+        - name: userId
+          in: query
+          schema:
+            type: integer
+        - name: date
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated booking list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedBookings"
+
+  /super/bookings/{bookingId}:
+    get:
+      operationId: getSuperBooking
+      tags: [bookings]
+      summary: Get booking details
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Booking detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetail"
+
+  /super/bookings/{bookingId}/override:
+    post:
+      operationId: overrideSuperBooking
+      tags: [bookings]
+      summary: Override a booking (cancel, force refund, force no-refund)
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingOverrideRequest"
+      responses:
+        "200":
+          description: Booking overridden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetail"
+
+  # ─── DISPUTES ───────────────────────────────────────────────────────────────
+
+  /super/disputes:
+    get:
+      operationId: listSuperDisputes
+      tags: [disputes]
+      summary: List all disputes
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, resolved, rejected]
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated dispute list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedDisputes"
+
+  /super/disputes/{disputeId}:
+    get:
+      operationId: getSuperDispute
+      tags: [disputes]
+      summary: Get dispute details
+      parameters:
+        - name: disputeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Dispute details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dispute"
+
+  /super/disputes/{disputeId}/resolve:
+    post:
+      operationId: resolveSuperDispute
+      tags: [disputes]
+      summary: Resolve a dispute (grant refund or reject)
+      parameters:
+        - name: disputeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveDisputeRequest"
+      responses:
+        "200":
+          description: Dispute resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dispute"
+
+  # ─── FINANCIALS ─────────────────────────────────────────────────────────────
+
+  /super/financials/summary:
+    get:
+      operationId: getSuperFinancialSummary
+      tags: [financials]
+      summary: Get overall financial summary
+      responses:
+        "200":
+          description: Financial summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinancialSummary"
+
+  /super/financials/transactions:
+    get:
+      operationId: listSuperTransactions
+      tags: [financials]
+      summary: List all platform fee transactions
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [platform_fee, refund, compensation]
+        - name: from
+          in: query
+          schema:
+            type: string
+        - name: to
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated transactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedTransactions"
+
+  /super/financials/platform-fees:
+    get:
+      operationId: listPlatformFees
+      tags: [financials]
+      summary: List platform fee configuration per category
+      responses:
+        "200":
+          description: Platform fees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlatformFeeConfig"
+    patch:
+      operationId: updatePlatformFee
+      tags: [financials]
+      summary: Update platform fee for a category or provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePlatformFeeRequest"
+      responses:
+        "200":
+          description: Updated fee config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFeeConfig"
+
+  # ─── SYSTEM CONFIG ──────────────────────────────────────────────────────────
+
+  /super/config:
+    get:
+      operationId: getSystemConfig
+      tags: [system-config]
+      summary: Get global system configuration
+      responses:
+        "200":
+          description: System config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemConfig"
+    patch:
+      operationId: updateSystemConfig
+      tags: [system-config]
+      summary: Update global system configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSystemConfigRequest"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemConfig"
+
+  # ─── AUDIT LOGS ─────────────────────────────────────────────────────────────
+
+  /super/audit-logs:
+    get:
+      operationId: listAuditLogs
+      tags: [audit-logs]
+      summary: List audit logs for all critical admin actions
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: adminId
+          in: query
+          schema:
+            type: integer
+        - name: from
+          in: query
+          schema:
+            type: string
+        - name: to
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated audit logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedAuditLogs"
+
+  /super/admins:
+    get:
+      operationId: listSuperAdmins
+      tags: [system-config]
+      summary: List all super admin accounts
+      responses:
+        "200":
+          description: List of super admins
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+    post:
+      operationId: createSuperAdmin
+      tags: [system-config]
+      summary: Create a new super admin account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminRequest"
+      responses:
+        "201":
+          description: Admin created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +1200,1029 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required: [success]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    # ─── AUTH ─────────────────────────────────────────────────────────────────
+
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+          enum: [provider, super_admin]
+      required: [email, password, role]
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/AdminUser"
+      required: [token, user]
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [provider, super_admin]
+        providerId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+      required: [id, email, name, role]
+
+    CreateAdminRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        name:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+          enum: [provider, super_admin]
+        providerId:
+          type: ["integer", "null"]
+      required: [email, name, password, role]
+
+    # ─── PROVIDER DASHBOARD ───────────────────────────────────────────────────
+
+    ProviderDashboardStats:
+      type: object
+      properties:
+        todayBookings:
+          type: integer
+        tomorrowBookings:
+          type: integer
+        walkinsTodayCount:
+          type: integer
+        noShowsToday:
+          type: integer
+        compensationEarned:
+          type: number
+        pendingArrivals:
+          type: integer
+        weeklyBookings:
+          type: integer
+        cancelledToday:
+          type: integer
+      required:
+        [todayBookings, tomorrowBookings, walkinsTodayCount, noShowsToday, compensationEarned, pendingArrivals, weeklyBookings, cancelledToday]
+
+    # ─── SERVICE ──────────────────────────────────────────────────────────────
+
+    Service:
+      type: object
+      properties:
+        id:
+          type: integer
+        providerId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        durationMinutes:
+          type: integer
+        price:
+          type: number
+        isActive:
+          type: boolean
+        resourceIds:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+      required: [id, providerId, name, durationMinutes, price, isActive]
+
+    CreateServiceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        durationMinutes:
+          type: integer
+        price:
+          type: number
+        resourceIds:
+          type: array
+          items:
+            type: integer
+      required: [name, durationMinutes, price]
+
+    UpdateServiceRequest:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        durationMinutes:
+          type: ["integer", "null"]
+        price:
+          type: ["number", "null"]
+        isActive:
+          type: ["boolean", "null"]
+        resourceIds:
+          type: ["array", "null"]
+          items:
+            type: integer
+
+    # ─── RESOURCE ─────────────────────────────────────────────────────────────
+
+    Resource:
+      type: object
+      properties:
+        id:
+          type: integer
+        providerId:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+        isActive:
+          type: boolean
+        assignedServiceIds:
+          type: array
+          items:
+            type: integer
+      required: [id, providerId, name, type, isActive]
+
+    CreateResourceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        assignedServiceIds:
+          type: array
+          items:
+            type: integer
+      required: [name, type]
+
+    UpdateResourceRequest:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        type:
+          type: ["string", "null"]
+        isActive:
+          type: ["boolean", "null"]
+        assignedServiceIds:
+          type: ["array", "null"]
+          items:
+            type: integer
+
+    # ─── BOOKING ──────────────────────────────────────────────────────────────
+
+    Booking:
+      type: object
+      properties:
+        id:
+          type: integer
+        providerId:
+          type: integer
+        userId:
+          type: integer
+        serviceId:
+          type: integer
+        resourceId:
+          type: ["integer", "null"]
+        userName:
+          type: string
+        userPhone:
+          type: string
+        serviceName:
+          type: string
+        slotTime:
+          type: string
+        durationMinutes:
+          type: integer
+        status:
+          type: string
+          enum: [upcoming, completed, cancelled, no_show]
+        noShowType:
+          type: ["string", "null"]
+          enum: [late, absent, null]
+        platformFee:
+          type: number
+        refundAmount:
+          type: ["number", "null"]
+        compensationAmount:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+      required: [id, providerId, userId, serviceId, userName, userPhone, serviceName, slotTime, durationMinutes, status, platformFee, createdAt]
+
+    BookingDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        providerId:
+          type: integer
+        providerName:
+          type: string
+        userId:
+          type: integer
+        serviceId:
+          type: integer
+        resourceId:
+          type: ["integer", "null"]
+        userName:
+          type: string
+        userPhone:
+          type: string
+        userEmail:
+          type: string
+        serviceName:
+          type: string
+        slotTime:
+          type: string
+        durationMinutes:
+          type: integer
+        status:
+          type: string
+          enum: [upcoming, completed, cancelled, no_show]
+        noShowType:
+          type: ["string", "null"]
+          enum: [late, absent, null]
+        platformFee:
+          type: number
+        refundAmount:
+          type: ["number", "null"]
+        compensationAmount:
+          type: ["number", "null"]
+        dispute:
+          $ref: "#/components/schemas/Dispute"
+        createdAt:
+          type: string
+      required: [id, providerId, providerName, userId, serviceId, userName, userPhone, userEmail, serviceName, slotTime, durationMinutes, status, platformFee, createdAt]
+
+    NoShowRequest:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [late, absent]
+      required: [type]
+
+    NoShowReport:
+      type: object
+      properties:
+        totalNoShows:
+          type: integer
+        totalCompensationEarned:
+          type: number
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Booking"
+      required: [totalNoShows, totalCompensationEarned, entries]
+
+    BookingOverrideRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [cancel, force_refund, force_no_refund]
+        reason:
+          type: string
+      required: [action, reason]
+
+    PaginatedBookings:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Booking"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    # ─── WALK-IN ──────────────────────────────────────────────────────────────
+
+    WalkIn:
+      type: object
+      properties:
+        id:
+          type: integer
+        providerId:
+          type: integer
+        serviceId:
+          type: integer
+        resourceId:
+          type: ["integer", "null"]
+        serviceName:
+          type: string
+        customerName:
+          type: ["string", "null"]
+        startTime:
+          type: string
+        estimatedEndTime:
+          type: string
+        status:
+          type: string
+          enum: [in_progress, completed, cancelled]
+        createdAt:
+          type: string
+      required: [id, providerId, serviceId, serviceName, startTime, estimatedEndTime, status, createdAt]
+
+    CreateWalkInRequest:
+      type: object
+      properties:
+        serviceId:
+          type: integer
+        resourceId:
+          type: ["integer", "null"]
+        customerName:
+          type: ["string", "null"]
+        startTime:
+          type: string
+      required: [serviceId, startTime]
+
+    UpdateWalkInRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [completed, cancelled]
+      required: [status]
+
+    # ─── SLOTS ────────────────────────────────────────────────────────────────
+
+    AvailabilityResponse:
+      type: object
+      properties:
+        dates:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayAvailability"
+      required: [dates]
+
+    DayAvailability:
+      type: object
+      properties:
+        date:
+          type: string
+        totalSlots:
+          type: integer
+        bookedSlots:
+          type: integer
+        walkInSlots:
+          type: integer
+        blockedSlots:
+          type: integer
+        availableSlots:
+          type: integer
+      required: [date, totalSlots, bookedSlots, walkInSlots, blockedSlots, availableSlots]
+
+    BlockSlotRequest:
+      type: object
+      properties:
+        resourceId:
+          type: ["integer", "null"]
+        date:
+          type: string
+        startTime:
+          type: ["string", "null"]
+        endTime:
+          type: ["string", "null"]
+        reason:
+          type: ["string", "null"]
+        isFullDay:
+          type: boolean
+      required: [date, isFullDay]
+
+    # ─── PROVIDER PROFILE & SETTINGS ─────────────────────────────────────────
+
+    ProviderProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        businessName:
+          type: string
+        category:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        contactPhone:
+          type: string
+        contactEmail:
+          type: string
+        logoUrl:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        latitude:
+          type: ["number", "null"]
+        longitude:
+          type: ["number", "null"]
+        status:
+          type: string
+          enum: [active, pending, suspended, rejected]
+        createdAt:
+          type: string
+      required: [id, businessName, category, address, city, contactPhone, contactEmail, status, createdAt]
+
+    UpdateProviderProfileRequest:
+      type: object
+      properties:
+        businessName:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        contactPhone:
+          type: ["string", "null"]
+        contactEmail:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        latitude:
+          type: ["number", "null"]
+        longitude:
+          type: ["number", "null"]
+
+    ProviderSettings:
+      type: object
+      properties:
+        operatingHours:
+          type: object
+        holidays:
+          type: array
+          items:
+            type: string
+        bookingWindowDays:
+          type: integer
+        walkInCapacityPercent:
+          type: integer
+        lateToleranceMinutes:
+          type: integer
+        compensationEnabled:
+          type: boolean
+        notifyOnNewBooking:
+          type: boolean
+        notifyOnCancellation:
+          type: boolean
+      required: [bookingWindowDays, walkInCapacityPercent, lateToleranceMinutes, compensationEnabled, notifyOnNewBooking, notifyOnCancellation]
+
+    UpdateProviderSettingsRequest:
+      type: object
+      properties:
+        operatingHours:
+          type: ["object", "null"]
+        holidays:
+          type: ["array", "null"]
+          items:
+            type: string
+        bookingWindowDays:
+          type: ["integer", "null"]
+        walkInCapacityPercent:
+          type: ["integer", "null"]
+        lateToleranceMinutes:
+          type: ["integer", "null"]
+        compensationEnabled:
+          type: ["boolean", "null"]
+        notifyOnNewBooking:
+          type: ["boolean", "null"]
+        notifyOnCancellation:
+          type: ["boolean", "null"]
+
+    # ─── SUPER ADMIN DASHBOARD ────────────────────────────────────────────────
+
+    SuperAdminDashboardStats:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        activeProviders:
+          type: integer
+        bookingsToday:
+          type: integer
+        revenueToday:
+          type: number
+        revenueThisMonth:
+          type: number
+        cancellationRate:
+          type: number
+        noShowRate:
+          type: number
+        pendingDisputes:
+          type: integer
+        pendingProviderApprovals:
+          type: integer
+        flaggedUsers:
+          type: integer
+      required:
+        [totalUsers, activeProviders, bookingsToday, revenueToday, revenueThisMonth, cancellationRate, noShowRate, pendingDisputes, pendingProviderApprovals, flaggedUsers]
+
+    RevenueTrendPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        revenue:
+          type: number
+        bookings:
+          type: integer
+      required: [date, revenue, bookings]
+
+    CategoryPerformance:
+      type: object
+      properties:
+        category:
+          type: string
+        bookings:
+          type: integer
+        revenue:
+          type: number
+        noShowRate:
+          type: number
+        activeProviders:
+          type: integer
+      required: [category, bookings, revenue, noShowRate, activeProviders]
+
+    # ─── USERS ────────────────────────────────────────────────────────────────
+
+    UserSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended, flagged]
+        noShowCount:
+          type: integer
+        strikeCount:
+          type: integer
+        totalBookings:
+          type: integer
+        createdAt:
+          type: string
+      required: [id, name, email, phone, status, noShowCount, strikeCount, totalBookings, createdAt]
+
+    UserDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended, flagged]
+        noShowCount:
+          type: integer
+        strikeCount:
+          type: integer
+        bookingHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/Booking"
+        totalBookings:
+          type: integer
+        totalSpent:
+          type: number
+        createdAt:
+          type: string
+      required: [id, name, email, phone, status, noShowCount, strikeCount, totalBookings, totalSpent, bookingHistory, createdAt]
+
+    PaginatedUsers:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserSummary"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        status:
+          type: ["string", "null"]
+          enum: [active, suspended, flagged, null]
+        strikeCount:
+          type: ["integer", "null"]
+        reason:
+          type: ["string", "null"]
+
+    IssueRefundRequest:
+      type: object
+      properties:
+        bookingId:
+          type: integer
+        amount:
+          type: number
+        reason:
+          type: string
+      required: [bookingId, amount, reason]
+
+    # ─── PROVIDERS (SUPER ADMIN) ──────────────────────────────────────────────
+
+    ProviderSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        businessName:
+          type: string
+        category:
+          type: string
+        city:
+          type: string
+        status:
+          type: string
+          enum: [active, pending, suspended, rejected]
+        totalBookings:
+          type: integer
+        totalRevenue:
+          type: number
+        compensationOwed:
+          type: number
+        createdAt:
+          type: string
+      required: [id, businessName, category, city, status, totalBookings, totalRevenue, compensationOwed, createdAt]
+
+    ProviderDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        businessName:
+          type: string
+        category:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        contactPhone:
+          type: string
+        contactEmail:
+          type: string
+        status:
+          type: string
+          enum: [active, pending, suspended, rejected]
+        totalBookings:
+          type: integer
+        totalRevenue:
+          type: number
+        compensationOwed:
+          type: number
+        noShowCompensationSplit:
+          type: number
+        platformFeeOverride:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+      required: [id, businessName, category, address, city, contactPhone, contactEmail, status, totalBookings, totalRevenue, compensationOwed, noShowCompensationSplit, createdAt]
+
+    PaginatedProviders:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderSummary"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    UpdateProviderRequest:
+      type: object
+      properties:
+        status:
+          type: ["string", "null"]
+          enum: [active, pending, suspended, rejected, null]
+        businessName:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        contactPhone:
+          type: ["string", "null"]
+        contactEmail:
+          type: ["string", "null"]
+        noShowCompensationSplit:
+          type: ["number", "null"]
+        platformFeeOverride:
+          type: ["number", "null"]
+        reason:
+          type: ["string", "null"]
+
+    # ─── DISPUTES ─────────────────────────────────────────────────────────────
+
+    Dispute:
+      type: object
+      properties:
+        id:
+          type: integer
+        bookingId:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: string
+        providerName:
+          type: string
+        userClaim:
+          type: string
+        status:
+          type: string
+          enum: [open, resolved, rejected]
+        resolution:
+          type: ["string", "null"]
+        resolvedBy:
+          type: ["integer", "null"]
+        resolvedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required: [id, bookingId, userId, userName, providerName, userClaim, status, createdAt]
+
+    PaginatedDisputes:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dispute"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    ResolveDisputeRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [grant_refund, reject]
+        resolution:
+          type: string
+      required: [action, resolution]
+
+    # ─── FINANCIALS ───────────────────────────────────────────────────────────
+
+    FinancialSummary:
+      type: object
+      properties:
+        totalRevenue:
+          type: number
+        totalRefunds:
+          type: number
+        totalCompensationPaid:
+          type: number
+        netRevenue:
+          type: number
+        revenueThisMonth:
+          type: number
+        refundsThisMonth:
+          type: number
+      required: [totalRevenue, totalRefunds, totalCompensationPaid, netRevenue, revenueThisMonth, refundsThisMonth]
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        bookingId:
+          type: ["integer", "null"]
+        userId:
+          type: ["integer", "null"]
+        userName:
+          type: ["string", "null"]
+        providerId:
+          type: ["integer", "null"]
+        providerName:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [platform_fee, refund, compensation]
+        amount:
+          type: number
+        status:
+          type: string
+          enum: [completed, pending, failed]
+        createdAt:
+          type: string
+      required: [id, type, amount, status, createdAt]
+
+    PaginatedTransactions:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
+
+    PlatformFeeConfig:
+      type: object
+      properties:
+        id:
+          type: integer
+        category:
+          type: ["string", "null"]
+        providerId:
+          type: ["integer", "null"]
+        providerName:
+          type: ["string", "null"]
+        feeAmount:
+          type: number
+        isDefault:
+          type: boolean
+      required: [id, feeAmount, isDefault]
+
+    UpdatePlatformFeeRequest:
+      type: object
+      properties:
+        category:
+          type: ["string", "null"]
+        providerId:
+          type: ["integer", "null"]
+        feeAmount:
+          type: number
+      required: [feeAmount]
+
+    # ─── SYSTEM CONFIG ────────────────────────────────────────────────────────
+
+    SystemConfig:
+      type: object
+      properties:
+        defaultGracePeriodMinutes:
+          type: integer
+        noShowStrikeThreshold:
+          type: integer
+        noShowStrikeWindowDays:
+          type: integer
+        suspensionOnStrikesEnabled:
+          type: boolean
+        reminderEnabled:
+          type: boolean
+        reminderLeadTimeMinutes:
+          type: integer
+        disputeWindowHours:
+          type: integer
+        platformGuaranteeEnabled:
+          type: boolean
+        platformGuaranteeWaitMinutes:
+          type: integer
+        defaultRefundPercentage24h:
+          type: integer
+        defaultRefundPercentage1to24h:
+          type: integer
+        defaultCompensationSplit:
+          type: number
+        refundMethod:
+          type: string
+          enum: [reverse_transaction, wallet_credit]
+      required:
+        [defaultGracePeriodMinutes, noShowStrikeThreshold, noShowStrikeWindowDays, suspensionOnStrikesEnabled, reminderEnabled, reminderLeadTimeMinutes, disputeWindowHours, platformGuaranteeEnabled, platformGuaranteeWaitMinutes, defaultRefundPercentage24h, defaultRefundPercentage1to24h, defaultCompensationSplit, refundMethod]
+
+    UpdateSystemConfigRequest:
+      type: object
+      properties:
+        defaultGracePeriodMinutes:
+          type: ["integer", "null"]
+        noShowStrikeThreshold:
+          type: ["integer", "null"]
+        noShowStrikeWindowDays:
+          type: ["integer", "null"]
+        suspensionOnStrikesEnabled:
+          type: ["boolean", "null"]
+        reminderEnabled:
+          type: ["boolean", "null"]
+        reminderLeadTimeMinutes:
+          type: ["integer", "null"]
+        disputeWindowHours:
+          type: ["integer", "null"]
+        platformGuaranteeEnabled:
+          type: ["boolean", "null"]
+        platformGuaranteeWaitMinutes:
+          type: ["integer", "null"]
+        defaultRefundPercentage24h:
+          type: ["integer", "null"]
+        defaultRefundPercentage1to24h:
+          type: ["integer", "null"]
+        defaultCompensationSplit:
+          type: ["number", "null"]
+        refundMethod:
+          type: ["string", "null"]
+          enum: [reverse_transaction, wallet_credit, null]
+
+    # ─── AUDIT LOGS ──────────────────────────────────────────────────────────
+
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        adminId:
+          type: integer
+        adminName:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: ["integer", "null"]
+        description:
+          type: string
+        createdAt:
+          type: string
+      required: [id, adminId, adminName, action, entityType, description, createdAt]
+
+    PaginatedAuditLogs:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLog"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+      required: [data, total, page, limit]
