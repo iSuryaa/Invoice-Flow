@@ -24,9 +24,10 @@ export default function Walkins() {
   const [customerName, setCustomerName] = useState("");
   const [startTime, setStartTime] = useState("");
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, isLoading } = useListProviderWalkins({
-    date: date || undefined
-  });
+    date: date || undefined,
+  }, { query: { refetchInterval: 15000 } as any });
 
   const { data: services } = useListProviderServices();
 

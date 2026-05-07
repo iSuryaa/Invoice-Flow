@@ -33,12 +33,8 @@ export default function Availability() {
   const [isFullDay, setIsFullDay] = useState(true);
   const [resourceId, setResourceId] = useState<string>("all");
 
-  const { data, isLoading } = useGetProviderAvailability({
-    query: {
-        enabled: !!from && !!to,
-        queryKey: getGetProviderAvailabilityQueryKey({ from, to })
-    }
-  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, isLoading } = useGetProviderAvailability({ from, to }, { query: { enabled: !!from && !!to } as any });
 
   const { data: resources } = useListProviderResources();
 

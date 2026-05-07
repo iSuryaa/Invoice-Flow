@@ -51,14 +51,18 @@ async function formatSuperBooking(b: typeof bookingsTable.$inferSelect, includeD
 router.get("/super/bookings", requireSuperAdmin, async (req, res) => {
   const q = ListSuperBookingsQueryParams.safeParse(req.query);
   if (!q.success) { res.status(400).json({ error: "Invalid query" }); return; }
-  const { status, from, to, providerId, userId, page = 1, limit = 20 } = q.data;
+  const { status, date, providerId, userId, page = 1, limit = 20 } = q.data;
 
   let bookings = await db.select().from(bookingsTable);
   if (status) bookings = bookings.filter(b => b.status === status);
   if (providerId) bookings = bookings.filter(b => b.providerId === providerId);
   if (userId) bookings = bookings.filter(b => b.userId === userId);
-  if (from) bookings = bookings.filter(b => new Date(b.slotTime) >= new Date(from));
-  if (to) bookings = bookings.filter(b => new Date(b.slotTime) <= new Date(to));
+  if (date) {
+    const d = new Date(date);
+    const next = new Date(d);
+    next.setDate(next.getDate() + 1);
+    bookings = bookings.filter(b => new Date(b.slotTime) >= d && new Date(b.slotTime) < next);
+  }
 
   const total = bookings.length;
   const paginated = bookings.slice((page - 1) * limit, page * limit);
@@ -80,11 +84,20 @@ router.post("/super/bookings/:bookingId/override", requireSuperAdmin, async (req
   if (!p.success || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
   const admin = getUser(req);
 
-  const updates: Partial<typeof bookingsTable.$inferInsert> = { status: b.data.status };
-  if (b.data.refundAmount != null) updates.refundAmount = b.data.refundAmount;
-  if (b.data.compensationAmount != null) updates.compensationAmount = b.data.compensationAmount;
+  const statusMap = {
+    cancel: "cancelled",
+    force_refund: "cancelled",
+    force_no_refund: "cancelled",
+  } as const;
+  const newStatus = statusMap[b.data.action];
+  const [existing] = await db.select().from(bookingsTable).where(eq(bookingsTable.id, p.data.bookingId));
+  if (!existing) { res.status(404).json({ error: "Booking not found" }); return; }
+
+  const updates: Partial<typeof bookingsTable.$inferInsert> = { status: newStatus };
+  if (b.data.action === "force_refund") updates.refundAmount = existing.platformFee;
+  if (b.data.action === "force_no_refund") updates.refundAmount = 0;
   const [booking] = await db.update(bookingsTable).set(updates).where(eq(bookingsTable.id, p.data.bookingId)).returning();
-  await auditLog(admin.id, "OVERRIDE_BOOKING", "booking", p.data.bookingId, `Override booking ${p.data.bookingId} to ${b.data.status}: ${b.data.reason}`);
+  await auditLog(admin.id, "OVERRIDE_BOOKING", "booking", p.data.bookingId, `Override booking ${p.data.bookingId} (${b.data.action}): ${b.data.reason}`);
   res.json(await formatSuperBooking(booking, true));
 });
 

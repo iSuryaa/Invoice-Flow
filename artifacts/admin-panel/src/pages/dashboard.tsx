@@ -16,8 +16,10 @@ export default function Dashboard() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   
-  const { data: stats, isLoading: statsLoading } = useGetProviderDashboard();
-  const { data: upcoming, isLoading: upcomingLoading } = useGetProviderUpcomingBookings();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: stats, isLoading: statsLoading } = useGetProviderDashboard({ query: { refetchInterval: 15000 } as any });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: upcoming, isLoading: upcomingLoading } = useGetProviderUpcomingBookings({ query: { refetchInterval: 15000 } as any });
 
   const markArrived = useMarkBookingArrived();
   const markNoShow = useMarkBookingNoShow();

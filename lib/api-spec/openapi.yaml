@@ -357,6 +357,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/Booking"
 
+  /provider/bookings/{bookingId}/cancel:
+    post:
+      operationId: cancelProviderBooking
+      tags: [bookings]
+      summary: Cancel a booking and apply refund policy
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Booking cancelled with refund details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+
   /provider/bookings/{bookingId}/arrive:
     post:
       operationId: markBookingArrived
@@ -761,6 +780,69 @@ paths:
       responses:
         "200":
           description: Refund issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /super/users/{userId}/reset-strikes:
+    post:
+      operationId: resetUserStrikes
+      tags: [users]
+      summary: Reset a user's strike and no-show counts, restoring their account to active
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Strikes reset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /super/users/{userId}/suspend:
+    post:
+      operationId: suspendUser
+      tags: [users]
+      summary: Manually suspend a user account
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuspendUserRequest"
+      responses:
+        "200":
+          description: User suspended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /super/users/{userId}/unsuspend:
+    post:
+      operationId: unsuspendUser
+      tags: [users]
+      summary: Unsuspend a user account, restoring it to active
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User unsuspended
           content:
             application/json:
               schema:
@@ -1880,6 +1962,12 @@ components:
         reason:
           type: string
       required: [bookingId, amount, reason]
+
+    SuspendUserRequest:
+      type: object
+      properties:
+        reason:
+          type: string
 
     # ─── PROVIDERS (SUPER ADMIN) ──────────────────────────────────────────────
 

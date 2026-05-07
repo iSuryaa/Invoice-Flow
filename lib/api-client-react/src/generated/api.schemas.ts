@@ -565,6 +565,10 @@ export interface IssueRefundRequest {
   reason: string;
 }
 
+export interface SuspendUserRequest {
+  reason?: string;
+}
+
 export type ProviderSummaryStatus =
   (typeof ProviderSummaryStatus)[keyof typeof ProviderSummaryStatus];
 

@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import { Layout } from "@/components/layout";
-import { useListProviderBookings, useMarkBookingArrived, useMarkBookingNoShow } from "@workspace/api-client-react";
+import { useListProviderBookings, useMarkBookingArrived, useMarkBookingNoShow, useCancelProviderBooking } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { QueryClient, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { getListProviderBookingsQueryKey } from "@workspace/api-client-react";
 import { Link } from "wouter";
 
@@ -19,36 +19,44 @@ export default function Bookings() {
   const [search, setSearch] = useState("");
   const [date, setDate] = useState("");
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, isLoading } = useListProviderBookings({
     status: status !== "all" ? status as any : undefined,
     search: search || undefined,
-    date: date || undefined
-  });
+    date: date || undefined,
+  }, { query: { refetchInterval: 15000 } as any });
 
   const markArrived = useMarkBookingArrived();
   const markNoShow = useMarkBookingNoShow();
+  const cancelBooking = useCancelProviderBooking();
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: getListProviderBookingsQueryKey() });
 
   const handleArrived = (id: number) => {
     markArrived.mutate({ bookingId: id }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListProviderBookingsQueryKey() });
-        toast({ title: "Marked as arrived" });
-      },
-      onError: (err) => {
-        toast({ variant: "destructive", title: "Error", description: err.message });
-      }
+      onSuccess: () => { invalidate(); toast({ title: "Marked as arrived" }); },
+      onError: (err) => { toast({ variant: "destructive", title: "Error", description: err.message }); }
     });
   };
 
   const handleNoShow = (id: number) => {
     markNoShow.mutate({ bookingId: id, data: { type: "absent" } }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getListProviderBookingsQueryKey() });
-        toast({ title: "Marked as no-show" });
+      onSuccess: () => { invalidate(); toast({ title: "Marked as no-show" }); },
+      onError: (err) => { toast({ variant: "destructive", title: "Error", description: err.message }); }
+    });
+  };
+
+  const handleCancel = (id: number) => {
+    cancelBooking.mutate({ bookingId: id }, {
+      onSuccess: (b) => {
+        invalidate();
+        const refund = (b as any).refundAmount;
+        toast({
+          title: "Booking cancelled",
+          description: refund > 0 ? `Refund of ₹${refund.toFixed(2)} will be processed.` : "No refund applicable.",
+        });
       },
-      onError: (err) => {
-        toast({ variant: "destructive", title: "Error", description: err.message });
-      }
+      onError: (err) => { toast({ variant: "destructive", title: "Error", description: err.message }); }
     });
   };
 
@@ -94,7 +102,7 @@ export default function Bookings() {
           <CardContent>
             {isLoading ? (
               <div className="py-8 text-center text-muted-foreground">Loading bookings...</div>
-            ) : data && data.data.length > 0 ? (
+            ) : data && data.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -106,7 +114,7 @@ export default function Bookings() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.data.map((b) => (
+                  {data.map((b) => (
                     <TableRow key={b.id}>
                       <TableCell>
                         <div className="font-medium">{b.userName}</div>
@@ -141,7 +149,20 @@ export default function Bookings() {
                             >
                               Arrived
                             </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => handleCancel(b.id)}
+                              disabled={cancelBooking.isPending}
+                            >
+                              Cancel
+                            </Button>
                           </>
+                        )}
+                        {b.status === 'cancelled' && b.refundAmount != null && (
+                          <span className="text-xs text-muted-foreground">
+                            Refund: ₹{b.refundAmount.toFixed(2)}
+                          </span>
                         )}
                         <Link href={`/bookings/${b.id}`} className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3">
                           View

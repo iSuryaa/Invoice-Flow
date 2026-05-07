@@ -63,6 +63,7 @@ import type {
   Service,
   SuccessResponse,
   SuperAdminDashboardStats,
+  SuspendUserRequest,
   SystemConfig,
   UpdatePlatformFeeRequest,
   UpdateProviderProfileRequest,
@@ -1491,6 +1492,90 @@ export function useGetProviderBooking<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Cancel a booking and apply refund policy
+ */
+export const getCancelProviderBookingUrl = (bookingId: number) => {
+  return `/api/provider/bookings/${bookingId}/cancel`;
+};
+
+export const cancelProviderBooking = async (
+  bookingId: number,
+  options?: RequestInit,
+): Promise<Booking> => {
+  return customFetch<Booking>(getCancelProviderBookingUrl(bookingId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCancelProviderBookingMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelProviderBooking>>,
+    TError,
+    { bookingId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelProviderBooking>>,
+  TError,
+  { bookingId: number },
+  TContext
+> => {
+  const mutationKey = ["cancelProviderBooking"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelProviderBooking>>,
+    { bookingId: number }
+  > = (props) => {
+    const { bookingId } = props ?? {};
+
+    return cancelProviderBooking(bookingId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelProviderBookingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelProviderBooking>>
+>;
+
+export type CancelProviderBookingMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Cancel a booking and apply refund policy
+ */
+export const useCancelProviderBooking = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelProviderBooking>>,
+    TError,
+    { bookingId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof cancelProviderBooking>>,
+  TError,
+  { bookingId: number },
+  TContext
+> => {
+  return useMutation(getCancelProviderBookingMutationOptions(options));
+};
 
 /**
  * @summary Mark user as arrived for a booking
@@ -3278,6 +3363,261 @@ export const useIssueUserRefund = <
   TContext
 > => {
   return useMutation(getIssueUserRefundMutationOptions(options));
+};
+
+/**
+ * @summary Reset a user's strike and no-show counts, restoring their account to active
+ */
+export const getResetUserStrikesUrl = (userId: number) => {
+  return `/api/super/users/${userId}/reset-strikes`;
+};
+
+export const resetUserStrikes = async (
+  userId: number,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getResetUserStrikesUrl(userId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getResetUserStrikesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserStrikes>>,
+    TError,
+    { userId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetUserStrikes>>,
+  TError,
+  { userId: number },
+  TContext
+> => {
+  const mutationKey = ["resetUserStrikes"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetUserStrikes>>,
+    { userId: number }
+  > = (props) => {
+    const { userId } = props ?? {};
+
+    return resetUserStrikes(userId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetUserStrikesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetUserStrikes>>
+>;
+
+export type ResetUserStrikesMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Reset a user's strike and no-show counts, restoring their account to active
+ */
+export const useResetUserStrikes = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserStrikes>>,
+    TError,
+    { userId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetUserStrikes>>,
+  TError,
+  { userId: number },
+  TContext
+> => {
+  return useMutation(getResetUserStrikesMutationOptions(options));
+};
+
+/**
+ * @summary Manually suspend a user account
+ */
+export const getSuspendUserUrl = (userId: number) => {
+  return `/api/super/users/${userId}/suspend`;
+};
+
+export const suspendUser = async (
+  userId: number,
+  suspendUserRequest?: SuspendUserRequest,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getSuspendUserUrl(userId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(suspendUserRequest),
+  });
+};
+
+export const getSuspendUserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof suspendUser>>,
+    TError,
+    { userId: number; data: BodyType<SuspendUserRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof suspendUser>>,
+  TError,
+  { userId: number; data: BodyType<SuspendUserRequest> },
+  TContext
+> => {
+  const mutationKey = ["suspendUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof suspendUser>>,
+    { userId: number; data: BodyType<SuspendUserRequest> }
+  > = (props) => {
+    const { userId, data } = props ?? {};
+
+    return suspendUser(userId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SuspendUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof suspendUser>>
+>;
+export type SuspendUserMutationBody = BodyType<SuspendUserRequest>;
+export type SuspendUserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Manually suspend a user account
+ */
+export const useSuspendUser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof suspendUser>>,
+    TError,
+    { userId: number; data: BodyType<SuspendUserRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof suspendUser>>,
+  TError,
+  { userId: number; data: BodyType<SuspendUserRequest> },
+  TContext
+> => {
+  return useMutation(getSuspendUserMutationOptions(options));
+};
+
+/**
+ * @summary Unsuspend a user account, restoring it to active
+ */
+export const getUnsuspendUserUrl = (userId: number) => {
+  return `/api/super/users/${userId}/unsuspend`;
+};
+
+export const unsuspendUser = async (
+  userId: number,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getUnsuspendUserUrl(userId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getUnsuspendUserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unsuspendUser>>,
+    TError,
+    { userId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof unsuspendUser>>,
+  TError,
+  { userId: number },
+  TContext
+> => {
+  const mutationKey = ["unsuspendUser"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof unsuspendUser>>,
+    { userId: number }
+  > = (props) => {
+    const { userId } = props ?? {};
+
+    return unsuspendUser(userId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UnsuspendUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof unsuspendUser>>
+>;
+
+export type UnsuspendUserMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Unsuspend a user account, restoring it to active
+ */
+export const useUnsuspendUser = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unsuspendUser>>,
+    TError,
+    { userId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof unsuspendUser>>,
+  TError,
+  { userId: number },
+  TContext
+> => {
+  return useMutation(getUnsuspendUserMutationOptions(options));
 };
 
 /**

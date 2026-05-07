@@ -17,11 +17,8 @@ import { Button } from "@/components/ui/button";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [, setLocation] = useLocation();
-  const { data: user, isLoading } = useGetAuthMe({
-    query: {
-      enabled: isAuthenticated()
-    }
-  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: user, isLoading } = useGetAuthMe({ query: { enabled: isAuthenticated() } as any });
 
   const logout = useAdminLogout();
 

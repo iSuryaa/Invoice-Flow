@@ -307,6 +307,34 @@ export const GetProviderBookingResponse = zod.object({
 });
 
 /**
+ * @summary Cancel a booking and apply refund policy
+ */
+export const CancelProviderBookingParams = zod.object({
+  bookingId: zod.coerce.number(),
+});
+
+export const CancelProviderBookingResponse = zod.object({
+  id: zod.number(),
+  providerId: zod.number(),
+  userId: zod.number(),
+  serviceId: zod.number(),
+  resourceId: zod.number().nullish(),
+  userName: zod.string(),
+  userPhone: zod.string(),
+  serviceName: zod.string(),
+  slotTime: zod.string(),
+  durationMinutes: zod.number(),
+  status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+  noShowType: zod
+    .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
+    .nullish(),
+  platformFee: zod.number(),
+  refundAmount: zod.number().nullish(),
+  compensationAmount: zod.number().nullish(),
+  createdAt: zod.string(),
+});
+
+/**
  * @summary Mark user as arrived for a booking
  */
 export const MarkBookingArrivedParams = zod.object({
@@ -785,6 +813,46 @@ export const IssueUserRefundBody = zod.object({
 });
 
 export const IssueUserRefundResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string().optional(),
+});
+
+/**
+ * @summary Reset a user's strike and no-show counts, restoring their account to active
+ */
+export const ResetUserStrikesParams = zod.object({
+  userId: zod.coerce.number(),
+});
+
+export const ResetUserStrikesResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string().optional(),
+});
+
+/**
+ * @summary Manually suspend a user account
+ */
+export const SuspendUserParams = zod.object({
+  userId: zod.coerce.number(),
+});
+
+export const SuspendUserBody = zod.object({
+  reason: zod.string().optional(),
+});
+
+export const SuspendUserResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string().optional(),
+});
+
+/**
+ * @summary Unsuspend a user account, restoring it to active
+ */
+export const UnsuspendUserParams = zod.object({
+  userId: zod.coerce.number(),
+});
+
+export const UnsuspendUserResponse = zod.object({
   success: zod.boolean(),
   message: zod.string().optional(),
 });

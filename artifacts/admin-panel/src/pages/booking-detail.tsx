@@ -98,7 +98,7 @@ export default function BookingDetail() {
                         <div>
                             <p className="text-sm font-medium text-muted-foreground">Contact</p>
                             <p className="font-medium">{booking.userPhone}</p>
-                            <p className="text-sm">{booking.userEmail}</p>
+                            <p className="text-sm">{(booking as any).userEmail}</p>
                         </div>
                     </div>
                     <div className="grid grid-cols-3 gap-4 border-b pb-6">

@@ -24,7 +24,8 @@ export default function ProviderDetail() {
   const [feeOverride, setFeeOverride] = useState("");
   const [compensationSplit, setCompensationSplit] = useState("");
 
-  const { data: provider, isLoading, refetch } = useGetSuperProvider(providerId, { query: { enabled: !!providerId } });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: provider, isLoading, refetch } = useGetSuperProvider(providerId, { query: { enabled: !!providerId } as any });
   const updateMutation = useUpdateSuperProvider();
 
   function handleStatus(status: "active" | "suspended" | "rejected") {

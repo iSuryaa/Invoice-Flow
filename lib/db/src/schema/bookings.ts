@@ -22,6 +22,7 @@ export const bookingsTable = pgTable("bookings", {
   platformFee: real("platform_fee").notNull().default(0),
   refundAmount: real("refund_amount"),
   compensationAmount: real("compensation_amount"),
+  cancelledAt: timestamp("cancelled_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -56,6 +57,8 @@ export const slotBlocksTable = pgTable("slot_blocks", {
   endTime: text("end_time"),
   reason: text("reason"),
   isFullDay: integer("is_full_day").notNull().default(0),
+  type: text("type").notNull().default("manual"),
+  walkinId: integer("walkin_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

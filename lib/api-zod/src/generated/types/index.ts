@@ -76,6 +76,7 @@ export * from "./revenueTrendPoint";
 export * from "./service";
 export * from "./successResponse";
 export * from "./superAdminDashboardStats";
+export * from "./suspendUserRequest";
 export * from "./systemConfig";
 export * from "./systemConfigRefundMethod";
 export * from "./transaction";

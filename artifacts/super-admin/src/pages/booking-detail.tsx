@@ -24,19 +24,20 @@ export default function BookingDetail() {
   const [, params] = useRoute("/bookings/:id");
   const bookingId = Number(params?.id);
   const { toast } = useToast();
-  const [refundAmount, setRefundAmount] = useState("");
   const [reason, setReason] = useState("");
 
-  const { data: booking, isLoading, refetch } = useGetSuperBooking(bookingId, { query: { enabled: !!bookingId } });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: booking, isLoading, refetch } = useGetSuperBooking(bookingId, { query: { enabled: !!bookingId } as any });
   const overrideMutation = useOverrideSuperBooking();
 
-  function handleOverride(status: string) {
-    overrideMutation.mutate({
-      bookingId,
-      data: { status: status as any, reason, refundAmount: refundAmount ? Number(refundAmount) : undefined },
-    }, {
+  function handleOverride(action: "cancel" | "force_refund" | "force_no_refund") {
+    if (!reason.trim()) {
+      toast({ title: "Reason required", description: "Please enter a reason before overriding.", variant: "destructive" });
+      return;
+    }
+    overrideMutation.mutate({ bookingId, data: { action, reason } }, {
       onSuccess: () => { toast({ title: "Booking overridden" }); refetch(); },
-      onError: () => toast({ title: "Failed", variant: "destructive" }),
+      onError: () => toast({ title: "Override failed", variant: "destructive" }),
     });
   }
 
@@ -46,7 +47,11 @@ export default function BookingDetail() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/bookings"><Button variant="outline" size="sm"><ArrowLeft className="h-4 w-4 mr-1" />Back</Button></Link>
+        <Link href="/bookings">
+          <Button variant="outline" size="sm">
+            <ArrowLeft className="h-4 w-4 mr-1" />Back
+          </Button>
+        </Link>
         <div>
           <h1 className="text-2xl font-bold">Booking #{booking.id}</h1>
           <p className="text-muted-foreground text-sm">{booking.serviceName}</p>
@@ -64,8 +69,12 @@ export default function BookingDetail() {
             <p><span className="text-muted-foreground">Slot:</span> {new Date(booking.slotTime).toLocaleString()}</p>
             <p><span className="text-muted-foreground">Duration:</span> {booking.durationMinutes} min</p>
             <p><span className="text-muted-foreground">Platform Fee:</span> ₹{booking.platformFee}</p>
-            {booking.refundAmount != null && <p><span className="text-muted-foreground">Refund:</span> ₹{booking.refundAmount}</p>}
-            {booking.compensationAmount != null && <p><span className="text-muted-foreground">Compensation:</span> ₹{booking.compensationAmount}</p>}
+            {booking.refundAmount != null && (
+              <p><span className="text-muted-foreground">Refund:</span> ₹{booking.refundAmount}</p>
+            )}
+            {booking.compensationAmount != null && (
+              <p><span className="text-muted-foreground">Compensation:</span> ₹{booking.compensationAmount}</p>
+            )}
           </CardContent>
         </Card>
 
@@ -73,33 +82,61 @@ export default function BookingDetail() {
           <Card>
             <CardHeader><CardTitle className="text-base">Dispute</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <Badge className={statusColors[(booking as any).dispute.status]}>{(booking as any).dispute.status}</Badge>
+              <Badge className={statusColors[(booking as any).dispute.status]}>
+                {(booking as any).dispute.status}
+              </Badge>
               <p><span className="text-muted-foreground">Claim:</span> {(booking as any).dispute.userClaim}</p>
-              {(booking as any).dispute.resolution && <p><span className="text-muted-foreground">Resolution:</span> {(booking as any).dispute.resolution}</p>}
+              {(booking as any).dispute.resolution && (
+                <p><span className="text-muted-foreground">Resolution:</span> {(booking as any).dispute.resolution}</p>
+              )}
             </CardContent>
           </Card>
         )}
       </div>
 
-      <Card>
-        <CardHeader><CardTitle className="text-base">Override Controls</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+      {booking.status === "upcoming" && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Override Controls</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
             <div>
-              <Label>Refund Amount (₹)</Label>
-              <Input placeholder="e.g. 100" value={refundAmount} onChange={e => setRefundAmount(e.target.value)} />
+              <Label>Reason (required)</Label>
+              <Input
+                placeholder="Reason for override..."
+                value={reason}
+                onChange={e => setReason(e.target.value)}
+              />
             </div>
-            <div>
-              <Label>Reason</Label>
-              <Input placeholder="Override reason..." value={reason} onChange={e => setReason(e.target.value)} />
+            <div className="flex gap-2">
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => handleOverride("cancel")}
+                disabled={overrideMutation.isPending}
+              >
+                Cancel (Refund by Policy)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleOverride("force_refund")}
+                disabled={overrideMutation.isPending}
+              >
+                Force Full Refund
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => handleOverride("force_no_refund")}
+                disabled={overrideMutation.isPending}
+              >
+                Cancel — No Refund
+              </Button>
             </div>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="destructive" size="sm" onClick={() => handleOverride("cancelled")}>Force Cancel</Button>
-            <Button variant="outline" size="sm" onClick={() => handleOverride("completed")}>Mark Completed</Button>
-          </div>
-        </CardContent>
-      </Card>
+            <p className="text-xs text-muted-foreground">
+              "Cancel (Refund by Policy)" applies the standard 24h/1h refund tiers. "Force Full Refund" returns 100% regardless of timing. "Cancel — No Refund" keeps the full fee.
+            </p>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

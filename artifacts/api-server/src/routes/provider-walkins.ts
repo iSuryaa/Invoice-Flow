@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { walkinsTable, servicesTable } from "@workspace/db";
-import { eq, gte, lt } from "drizzle-orm";
+import { walkinsTable, servicesTable, slotBlocksTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
 import { requireProvider, getUser } from "../lib/auth";
 import {
   ListProviderWalkinsQueryParams,
@@ -28,6 +28,10 @@ async function formatWalkin(w: typeof walkinsTable.$inferSelect) {
   };
 }
 
+function toHHMM(date: Date): string {
+  return date.toISOString().substring(11, 16);
+}
+
 router.get("/provider/walkins", requireProvider, async (req, res) => {
   const u = getUser(req);
   const q = ListProviderWalkinsQueryParams.safeParse(req.query);
@@ -39,9 +43,9 @@ router.get("/provider/walkins", requireProvider, async (req, res) => {
   to.setDate(to.getDate() + 1);
 
   const walkins = await db.select().from(walkinsTable).where(
-    gte(walkinsTable.startTime, from)
+    eq(walkinsTable.providerId, u.providerId!)
   );
-  const filtered = walkins.filter(w => w.providerId === u.providerId! && w.startTime < to);
+  const filtered = walkins.filter(w => w.startTime >= from && w.startTime < to);
   res.json(await Promise.all(filtered.map(formatWalkin)));
 });
 
@@ -62,6 +66,19 @@ router.post("/provider/walkins", requireProvider, async (req, res) => {
     startTime,
     estimatedEndTime,
   }).returning();
+
+  await db.insert(slotBlocksTable).values({
+    providerId: u.providerId!,
+    resourceId: parse.data.resourceId ?? null,
+    date: startTime.toISOString().split("T")[0]!,
+    startTime: toHHMM(startTime),
+    endTime: toHHMM(estimatedEndTime),
+    reason: `Walk-in: ${walkin.customerName ?? "Anonymous"}`,
+    isFullDay: 0,
+    type: "walkin",
+    walkinId: walkin.id,
+  });
+
   res.status(201).json(await formatWalkin(walkin));
 });
 
@@ -69,7 +86,13 @@ router.patch("/provider/walkins/:walkinId", requireProvider, async (req, res) =>
   const p = UpdateProviderWalkinParams.safeParse(req.params);
   const b = UpdateProviderWalkinBody.safeParse(req.body);
   if (!p.success || !b.success) { res.status(400).json({ error: "Invalid request" }); return; }
+
   const [w] = await db.update(walkinsTable).set({ status: b.data.status }).where(eq(walkinsTable.id, p.data.walkinId)).returning();
+
+  if (b.data.status === "cancelled" || b.data.status === "completed") {
+    await db.delete(slotBlocksTable).where(eq(slotBlocksTable.walkinId, p.data.walkinId));
+  }
+
   res.json(await formatWalkin(w));
 });
 

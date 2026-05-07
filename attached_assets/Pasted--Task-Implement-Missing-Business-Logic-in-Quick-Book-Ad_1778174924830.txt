@@ -1,0 +1,165 @@
+# Task: Implement Missing Business Logic in Quick‑Book Admin Panels
+
+**Context**  
+You are working inside a **pnpm monorepo** at `Invoice-Flow` (GitHub: iSuryaa/Invoice-Flow).  
+The project already contains:
+
+- `lib/db/` – Database schema (Drizzle ORM)  
+- `lib/api-spec/` – OpenAPI 3.1 spec + Zod schemas + React Query hooks  
+- `artifacts/api-server/` – Express API server with route handlers  
+- `artifacts/admin-panel/` – Provider dashboard (React + React Query)  
+- `artifacts/super-admin/` – Super admin dashboard  
+- `artifacts/user-app/` – Customer‑facing app (out of scope for this task)
+
+**Objective**  
+Add the missing server‑side business logic and front‑end wiring so that the platform fully enforces the business rules described below. **All additions must follow the existing code patterns** (TypeScript, Zod validation, React Query for data fetching, monorepo package structure, existing DB helpers, etc.).
+
+---
+
+## 1. Refund Engine (Priority P0)
+
+### Business Rule
+When a booking is **cancelled by the user**:
+- `cancellationTime` = the moment the cancellation is confirmed.
+- `slotStartTime` = the start of the booked slot.
+- Calculate the difference `diff = slotStartTime - cancellationTime`.
+- Apply rules:
+  - If `diff > 24 hours` → **100% refund** of the platform fee.
+  - If `1 hour < diff <= 24 hours` → **50% refund** of the platform fee.
+  - If `diff <= 1 hour` → **No refund**.
+- The refund amount is stored in `bookings.refundAmount`.
+- A `Transaction` of type `refund` must be created for every refund > 0.
+- If no refund, still mark the booking as cancelled with refundAmount = 0, and log a transaction of type `platform_fee` with status `retained` for audit.
+
+### Implementation Details
+- Add a new server‑side utility function `calculateRefund(slotTime, cancelTime, fee)` in the API server package (e.g., under `src/utils/refund.ts`). It should return the refund amount based on the rules above. Use date‑fns or similar for safe time maths.
+- Modify the **booking cancellation route** (`PATCH /api/bookings/:id/cancel`) in the API server. After validating the user owns the booking, call `calculateRefund`. Then start a database transaction:
+  - Update `bookings` set `status = 'cancelled'`, `refundAmount = calculated`, `cancelledAt = now()`.
+  - Insert a `transactions` row: `type = 'refund'` (if amount > 0) with `amount = refundAmount`, or a `platform_fee` transaction with `amount = booking.platformFee` and `status = 'retained'`.
+  - If a refund is due, trigger the refund through the existing payment gateway integration (or mark it as `pending` if manual). Use the same pattern as other payment routes.
+- Add the Zod schema for the cancellation response to include the refund amount.
+- Update the React Query hook in `lib/api-spec` (auto‑generated) and refresh the provider dashboard’s booking list to show the refund amount when cancelled.
+
+---
+
+## 2. No‑Show Compensation Trigger (P0)
+
+### Business Rule
+When a **provider marks a booking as no‑show** (either “late” or “absent”):
+- Immediately create a compensation transaction for the provider, based on the `providers.noShowCompensationSplit` (default 0.5).
+- `compensationAmount = booking.platformFee * provider.noShowCompensationSplit`.
+- Insert a `transactions` row: `type = 'compensation'`, `amount = compensationAmount`, `status = 'pending'` (paid after settlement).
+- The remaining amount (`platformFee - compensationAmount`) is retained by the platform. Insert a corresponding `platform_fee` transaction with status `retained`.
+- The provider’s compensation balance is tracked (already stored in `providers.compensationBalance`). Update that balance atomically.
+
+### Implementation
+- In the API route that handles no‑show marking (likely `POST /api/bookings/:id/no-show`), wrap the database operations in a transaction:
+  - Update booking status to `no_show`, set `noShowType` from request body.
+  - Calculate compensation split as above.
+  - Insert the two transaction rows.
+  - Increment `providers.compensationBalance` by the compensation amount.
+- Ensure that the provider dashboard shows the updated compensation balance immediately (invalidate relevant queries).
+- Add a route to fetch compensation transactions for a provider, used by the No‑Show Report page.
+
+---
+
+## 3. Walk‑in → Slot Blocking (P1)
+
+### Business Rule
+When a **provider logs a walk‑in** (selects service, resource, start time, duration):
+- The system must **immediately block** that resource from being bookable for the duration of the walk‑in.
+- A `slot_block` record is created: `resourceId`, `startTime`, `endTime` (or `date` + `time` if using separate fields), `type = 'walkin'`.
+- The block must prevent any new pre‑booking that overlaps with that time window on the same resource.
+- If the walk‑in ends early or is cancelled, the block is removed.
+
+### Implementation
+- Modify the **walk‑in creation route** (`POST /api/walkins`). After inserting the walk‑in row, insert a corresponding `slot_block` with `type = 'walkin'` and the calculated end time.
+- In the **availability checking route** used by the customer booking flow, ensure that slot blocks of type `walkin` as well as `booking` are considered when computing free slots.
+- Add an API endpoint to delete a walk‑in (and its associated block) if the provider cancels it.
+- The provider dashboard’s booking calendar should visually reflect walk‑in blocks (already partially implemented; just ensure the data flows).
+
+---
+
+## 4. User Strike Enforcement (P1)
+
+### Business Rule
+- Each no‑show (bookings where `status = 'no_show'`) increments the user’s `noShowCount`.
+- When a no‑show is recorded, check:
+  - If `noShowCount` reaches 2 within the last 30 days → **flag the account** (add a flag like `users.strikesFlag = true`).
+  - If it reaches 3 within 60 days → automatically **suspend** the user (`users.suspended = true`).
+- Super Admin can manually reset strikes or lift suspension from the Super Admin panel.
+- When a user is suspended, any attempt to make a new booking should return a 403 with a clear message.
+
+### Implementation
+- Add logic to the same no‑show marking route: after updating the booking, increment `users.noShowCount`. Then query the user’s no‑show history within the last 30 and 60 days to decide the action.
+- If thresholds met, update `users.strikesFlag` or `users.suspended` accordingly.
+- Create a reusable function `evaluateStrikes(userId)` that can also be called from a cron job or admin manual trigger.
+- In the booking creation route, check the user’s suspended and flagged status before allowing booking. Return appropriate error messages.
+- Expose super admin endpoints: `POST /admin/users/:id/reset-strikes`, `POST /admin/users/:id/suspend`, `POST /admin/users/:id/unsuspend`, all of which must write an audit log (see below).
+
+---
+
+## 5. Audit Log Implementation (P2)
+
+### Business Rule
+- Every **super admin** action that changes data must create an immutable `audit_log` row:
+  - Fields: `adminId`, `action` (e.g., "user_suspend", "manual_refund", "dispute_resolved"), `targetType` (e.g., "user", "provider"), `targetId`, `details` (JSON), `ipAddress`, `timestamp`.
+- Any action from the Super Admin panel must pass through a middleware or service that logs automatically.
+
+### Implementation
+- In the API server, create an `auditLogger` service that writes to the `audit_logs` table. It should be called from every super admin route after a successful mutation.
+- Refactor existing super admin routes (user management, provider approval, dispute resolution, manual override) to include the audit log call.
+- Add a protected endpoint `GET /admin/audit-logs` with filters (by admin, date, action type) for the Super Admin panel.
+- Ensure the audit log is viewable in the Super Admin UI (already present as a page, just needs data wired).
+
+---
+
+## 6. Real‑Time Updates for Provider Dashboard (P2)
+
+### Requirement
+- The provider dashboard must reflect new bookings, cancellations, and walk‑ins **without manual page refresh**.
+- At minimum, implement **polling** using React Query’s `refetchInterval`. For the bookings list and dashboard stats, set a short interval (e.g., 15 seconds). This is simple and matches the existing React Query pattern.
+- (Optional stretch) Use WebSockets via a lightweight library like `socket.io` to push updates when a booking is created/modified. However, polling is sufficient for MVP.
+
+### Implementation
+- In the provider dashboard’s `useBookings` hook, add `refetchInterval: 15000` to the `useQuery` options.
+- Same for the dashboard stats query.
+- Ensure that after a mutation (mark arrival, log walk‑in), the relevant queries are invalidated using `queryClient.invalidateQueries` as is already done, so the UI refreshes immediately.
+
+---
+
+## 7. Automated Tests for Critical Flows (P2)
+
+### Scope
+Add integration tests for the following server‑side logic:
+- Booking cancellation → refund calculation (all three tiers).
+- No‑show marking → compensation creation and strike increment.
+- Walk‑in creation → slot block overlap prevention.
+- Suspended user attempting a booking → 403 error.
+
+### Implementation
+- Create a test setup using the existing database test helpers (e.g., a test database instance).
+- Use a framework like Jest or Vitest, consistent with any existing test scripts.
+- Place new test files under `api-server/__tests__/`, following the existing pattern if there is one.
+- Mock external calls (payment gateway) and use real database queries within transactions that roll back after each test.
+
+---
+
+## Code Standards & Constraints
+- **Follow the existing code structure exactly.** Place new utility functions in `api-server/src/utils/`, new middleware in `api-server/src/middleware/`, new test files alongside existing ones.
+- All new endpoints must be documented in the OpenAPI spec, and Zod schemas added in `lib/api-spec/schemas/`. After updating the spec, regenerate the React Query hooks with the existing codegen script.
+- Use the same database interaction layer (`lib/db`) and Drizzle ORM patterns. Do not introduce a new ORM or raw SQL dialect that diverges from the project.
+- For any new environment variables, add them to the `.env.example` files and configuration.
+- Ensure TypeScript strictness; no `any` types unless absolutely necessary.
+- All monetary amounts must be represented in **paise** (or smallest currency unit) as integers, as already done in the schema.
+
+---
+
+**Acceptance Criteria**
+- All above business rules are enforced server‑side (can be verified by tests).
+- The provider dashboard immediately reflects no‑show compensations and walk‑in blocks.
+- Super admin actions are logged and viewable.
+- No regression in existing functionality.
+- Integration tests pass for the listed critical flows.
+
+Please begin implementation following the priority order (P0 → P1 → P2) and submit changes as separate commits per feature.

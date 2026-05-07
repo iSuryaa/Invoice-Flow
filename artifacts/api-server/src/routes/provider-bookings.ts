@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { bookingsTable, usersTable, servicesTable } from "@workspace/db";
-import { eq, and, ilike } from "drizzle-orm";
+import { bookingsTable, usersTable, servicesTable, transactionsTable, providersTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
 import { requireProvider, getUser } from "../lib/auth";
 import {
   ListProviderBookingsQueryParams,
@@ -10,6 +10,8 @@ import {
   MarkBookingNoShowParams,
   MarkBookingNoShowBody,
 } from "@workspace/api-zod";
+import { calculateRefund } from "../utils/refund";
+import { evaluateStrikes } from "../utils/strikes";
 
 const router: IRouter = Router();
 
@@ -32,6 +34,7 @@ async function formatBooking(b: typeof bookingsTable.$inferSelect) {
     platformFee: b.platformFee,
     refundAmount: b.refundAmount ?? null,
     compensationAmount: b.compensationAmount ?? null,
+    cancelledAt: b.cancelledAt ? b.cancelledAt.toISOString() : null,
     createdAt: b.createdAt.toISOString(),
   };
 }
@@ -73,6 +76,53 @@ router.get("/provider/bookings/:bookingId", requireProvider, async (req, res) =>
   res.json(await formatBooking(b));
 });
 
+router.post("/provider/bookings/:bookingId/cancel", requireProvider, async (req, res) => {
+  const p = GetProviderBookingParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid params" }); return; }
+
+  const [original] = await db.select().from(bookingsTable).where(eq(bookingsTable.id, p.data.bookingId));
+  if (!original) { res.status(404).json({ error: "Not found" }); return; }
+
+  if (original.status !== "upcoming") {
+    res.status(400).json({ error: "Only upcoming bookings can be cancelled" });
+    return;
+  }
+
+  const cancelledAt = new Date();
+  const refundAmount = calculateRefund(original.slotTime, cancelledAt, original.platformFee);
+
+  await db.transaction(async (tx) => {
+    await tx.update(bookingsTable).set({
+      status: "cancelled",
+      refundAmount,
+      cancelledAt,
+    }).where(eq(bookingsTable.id, p.data.bookingId));
+
+    if (refundAmount > 0) {
+      await tx.insert(transactionsTable).values({
+        bookingId: original.id,
+        userId: original.userId,
+        providerId: original.providerId,
+        type: "refund",
+        amount: refundAmount,
+        status: "completed",
+      });
+    } else {
+      await tx.insert(transactionsTable).values({
+        bookingId: original.id,
+        userId: original.userId,
+        providerId: original.providerId,
+        type: "platform_fee",
+        amount: original.platformFee,
+        status: "completed",
+      });
+    }
+  });
+
+  const [updated] = await db.select().from(bookingsTable).where(eq(bookingsTable.id, p.data.bookingId));
+  res.json(await formatBooking(updated));
+});
+
 router.post("/provider/bookings/:bookingId/arrive", requireProvider, async (req, res) => {
   const p = MarkBookingArrivedParams.safeParse(req.params);
   if (!p.success) { res.status(400).json({ error: "Invalid params" }); return; }
@@ -88,18 +138,59 @@ router.post("/provider/bookings/:bookingId/noshow", requireProvider, async (req,
   const [original] = await db.select().from(bookingsTable).where(eq(bookingsTable.id, p.data.bookingId));
   if (!original) { res.status(404).json({ error: "Not found" }); return; }
 
-  const compensationAmount = original.platformFee * 0.5;
-  const [b] = await db.update(bookingsTable).set({
-    status: "no_show",
-    noShowType: body.data.type,
-    compensationAmount,
-  }).where(eq(bookingsTable.id, p.data.bookingId)).returning();
+  const [provider] = await db.select().from(providersTable).where(eq(providersTable.id, original.providerId));
+  const compensationSplit = provider?.noShowCompensationSplit ?? 0.5;
+  const compensationAmount = original.platformFee * compensationSplit;
+  const retainedAmount = original.platformFee - compensationAmount;
 
-  await db.update(usersTable).set({
-    noShowCount: (await db.select().from(usersTable).where(eq(usersTable.id, b.userId)))[0].noShowCount + 1,
-  }).where(eq(usersTable.id, b.userId));
+  let updatedBooking: typeof bookingsTable.$inferSelect;
 
-  res.json(await formatBooking(b));
+  await db.transaction(async (tx) => {
+    const [b] = await tx.update(bookingsTable).set({
+      status: "no_show",
+      noShowType: body.data.type,
+      compensationAmount,
+    }).where(eq(bookingsTable.id, p.data.bookingId)).returning();
+    updatedBooking = b;
+
+    const [currentUser] = await tx.select().from(usersTable).where(eq(usersTable.id, original.userId));
+    const newNoShowCount = (currentUser?.noShowCount ?? 0) + 1;
+    const newStrikeCount = (currentUser?.strikeCount ?? 0) + 1;
+
+    await tx.update(usersTable).set({
+      noShowCount: newNoShowCount,
+      strikeCount: newStrikeCount,
+    }).where(eq(usersTable.id, original.userId));
+
+    await tx.insert(transactionsTable).values({
+      bookingId: original.id,
+      userId: original.userId,
+      providerId: original.providerId,
+      type: "compensation",
+      amount: compensationAmount,
+      status: "pending",
+    });
+
+    if (retainedAmount > 0) {
+      await tx.insert(transactionsTable).values({
+        bookingId: original.id,
+        userId: original.userId,
+        providerId: original.providerId,
+        type: "platform_fee",
+        amount: retainedAmount,
+        status: "completed",
+      });
+    }
+
+    const [currentProvider] = await tx.select().from(providersTable).where(eq(providersTable.id, original.providerId));
+    await tx.update(providersTable).set({
+      compensationBalance: (currentProvider?.compensationBalance ?? 0) + compensationAmount,
+    }).where(eq(providersTable.id, original.providerId));
+  });
+
+  await evaluateStrikes(original.userId);
+
+  res.json(await formatBooking(updatedBooking!));
 });
 
 router.get("/provider/noshow-report", requireProvider, async (req, res) => {

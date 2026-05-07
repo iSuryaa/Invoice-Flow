@@ -100,6 +100,34 @@ router.delete("/super/users/:userId", requireSuperAdmin, async (req, res) => {
   res.json({ success: true });
 });
 
+router.post("/super/users/:userId/reset-strikes", requireSuperAdmin, async (req, res) => {
+  const p = GetSuperUserParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid params" }); return; }
+  const admin = getUser(req);
+  await db.update(usersTable).set({ noShowCount: 0, strikeCount: 0, status: "active" }).where(eq(usersTable.id, p.data.userId));
+  await auditLog(admin.id, "RESET_STRIKES", "user", p.data.userId, `Reset strikes for user ${p.data.userId}`);
+  res.json({ success: true });
+});
+
+router.post("/super/users/:userId/suspend", requireSuperAdmin, async (req, res) => {
+  const p = GetSuperUserParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid params" }); return; }
+  const admin = getUser(req);
+  const reason = req.body?.reason ?? "Manual suspension by admin";
+  await db.update(usersTable).set({ status: "suspended" }).where(eq(usersTable.id, p.data.userId));
+  await auditLog(admin.id, "SUSPEND_USER", "user", p.data.userId, `Suspended user ${p.data.userId}: ${reason}`);
+  res.json({ success: true });
+});
+
+router.post("/super/users/:userId/unsuspend", requireSuperAdmin, async (req, res) => {
+  const p = GetSuperUserParams.safeParse(req.params);
+  if (!p.success) { res.status(400).json({ error: "Invalid params" }); return; }
+  const admin = getUser(req);
+  await db.update(usersTable).set({ status: "active" }).where(eq(usersTable.id, p.data.userId));
+  await auditLog(admin.id, "UNSUSPEND_USER", "user", p.data.userId, `Unsuspended user ${p.data.userId}`);
+  res.json({ success: true });
+});
+
 router.post("/super/users/:userId/refund", requireSuperAdmin, async (req, res) => {
   const p = IssueUserRefundParams.safeParse(req.params);
   const b = IssueUserRefundBody.safeParse(req.body);

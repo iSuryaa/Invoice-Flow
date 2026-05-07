@@ -19,6 +19,7 @@ export const providersTable = pgTable("providers", {
   status: providerStatusEnum("status").notNull().default("pending"),
   noShowCompensationSplit: real("no_show_compensation_split").notNull().default(0.5),
   platformFeeOverride: real("platform_fee_override"),
+  compensationBalance: real("compensation_balance").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

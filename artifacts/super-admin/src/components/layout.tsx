@@ -31,12 +31,8 @@ const NAV_ITEMS = [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
-  const { data: user, isLoading } = useGetAuthMe({
-    query: {
-      retry: false,
-      refetchOnWindowFocus: false,
-    }
-  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: user, isLoading } = useGetAuthMe({ query: { retry: false, refetchOnWindowFocus: false } as any });
 
   const logout = useAdminLogout();
 
