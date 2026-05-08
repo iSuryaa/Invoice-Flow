@@ -420,6 +420,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/Booking"
 
+  /provider/bookings/{bookingId}/modify:
+    post:
+      operationId: modifyProviderBooking
+      tags: [bookings]
+      summary: Modify an in-visit booking duration (upgrade or downgrade)
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModifyBookingRequest"
+      responses:
+        "200":
+          description: Booking modified successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModifyBookingResponse"
+        "409":
+          description: Scheduling conflict detected (requires forceAccept)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModifyBookingConflictResponse"
+
   /provider/noshow-report:
     get:
       operationId: getProviderNoShowReport
@@ -1518,7 +1549,7 @@ components:
           type: integer
         status:
           type: string
-          enum: [upcoming, completed, cancelled, no_show]
+          enum: [upcoming, completed, cancelled, no_show, delayed]
         noShowType:
           type: ["string", "null"]
           enum: [late, absent, null]
@@ -1528,6 +1559,10 @@ components:
           type: ["number", "null"]
         compensationAmount:
           type: ["number", "null"]
+        actualDurationMinutes:
+          type: ["integer", "null"]
+        modifyNote:
+          type: ["string", "null"]
         createdAt:
           type: string
       required: [id, providerId, userId, serviceId, userName, userPhone, serviceName, slotTime, durationMinutes, status, platformFee, createdAt]
@@ -1576,6 +1611,56 @@ components:
         createdAt:
           type: string
       required: [id, providerId, providerName, userId, serviceId, userName, userPhone, userEmail, serviceName, slotTime, durationMinutes, status, platformFee, createdAt]
+
+    ModifyBookingRequest:
+      type: object
+      properties:
+        newDurationMinutes:
+          type: integer
+          description: The new total duration for the booking in minutes
+        forceAccept:
+          type: boolean
+          description: If true, force the modification even if there are conflicts (marks conflicting bookings as delayed)
+          default: false
+        note:
+          type: string
+          description: Optional note explaining the modification
+      required: [newDurationMinutes]
+
+    ModifyBookingConflict:
+      type: object
+      properties:
+        bookingId:
+          type: integer
+        userName:
+          type: string
+        slotTime:
+          type: string
+        durationMinutes:
+          type: integer
+      required: [bookingId, userName, slotTime, durationMinutes]
+
+    ModifyBookingResponse:
+      type: object
+      properties:
+        booking:
+          $ref: "#/components/schemas/Booking"
+        delayedBookingIds:
+          type: array
+          items:
+            type: integer
+      required: [booking, delayedBookingIds]
+
+    ModifyBookingConflictResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        conflicts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModifyBookingConflict"
+      required: [error, conflicts]
 
     NoShowRequest:
       type: object

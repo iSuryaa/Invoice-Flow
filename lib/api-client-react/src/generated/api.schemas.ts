@@ -152,6 +152,7 @@ export const BookingStatus = {
   completed: "completed",
   cancelled: "cancelled",
   no_show: "no_show",
+  delayed: "delayed",
 } as const;
 
 /**
@@ -186,6 +187,10 @@ export interface Booking {
   refundAmount?: number | null;
   /** @nullable */
   compensationAmount?: number | null;
+  /** @nullable */
+  actualDurationMinutes?: number | null;
+  /** @nullable */
+  modifyNote?: string | null;
   createdAt: string;
 }
 
@@ -260,6 +265,32 @@ export interface BookingDetail {
   compensationAmount?: number | null;
   dispute?: Dispute;
   createdAt: string;
+}
+
+export interface ModifyBookingRequest {
+  /** The new total duration for the booking in minutes */
+  newDurationMinutes: number;
+  /** If true, force the modification even if there are conflicts (marks conflicting bookings as delayed) */
+  forceAccept?: boolean;
+  /** Optional note explaining the modification */
+  note?: string;
+}
+
+export interface ModifyBookingConflict {
+  bookingId: number;
+  userName: string;
+  slotTime: string;
+  durationMinutes: number;
+}
+
+export interface ModifyBookingResponse {
+  booking: Booking;
+  delayedBookingIds: number[];
+}
+
+export interface ModifyBookingConflictResponse {
+  error: string;
+  conflicts: ModifyBookingConflict[];
 }
 
 export type NoShowRequestType =

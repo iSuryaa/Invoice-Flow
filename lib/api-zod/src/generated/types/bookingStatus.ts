@@ -13,4 +13,5 @@ export const BookingStatus = {
   completed: "completed",
   cancelled: "cancelled",
   no_show: "no_show",
+  delayed: "delayed",
 } as const;

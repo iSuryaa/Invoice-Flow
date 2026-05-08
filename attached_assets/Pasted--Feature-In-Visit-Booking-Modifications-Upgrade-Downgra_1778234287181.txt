@@ -1,0 +1,42 @@
+# Feature: In‑Visit Booking Modifications (Upgrade & Downgrade)
+
+## Context & Business Rules
+
+Your platform charges a **platform fee** solely for reserving a time slot.  
+The actual service fee is paid at the venue.  
+When a customer is already at the venue and wants to **add** or **remove** services, the provider must be able to adjust the booking’s time block without breaking the schedule or affecting other customers.
+
+### Upgrade (Add Services)
+- Customer books a 30‑min haircut, then during the visit asks for a facial (45 min extra).
+- The provider adds the service, and the booking’s end time is extended by the total duration of the new services.
+- The system must check if the resource is free for the new, longer window.
+  - If free → extend the slot block, update the booking record, continue.
+  - If a conflict exists (another booking / walk‑in block overlaps the extension) → warn the provider.
+    - The provider can **force accept**, which extends the block and marks the overlapped booking as `delayed`. The affected user must be notified.
+    - Or the provider can shorten the add‑on (select a quicker version) or reject it.
+- The **platform fee remains unchanged** – the user already paid for the slot.
+- The provider collects any extra service fee directly from the customer.
+
+### Downgrade (Remove Services / Early Finish)
+- Customer originally booked a haircut + facial (75 min total), but after the haircut they change their mind and leave, or they finish early because the facial took less time.
+- The provider can **shorten the booking** to the actual duration.
+- The system frees the remaining time for that resource, allowing walk‑ins or moving up later bookings.
+- The **platform fee is not refunded** – the slot was reserved and kept others out. The fee is for the reservation, not the service duration actually used.
+- If the booking was already paid for by the user (platform fee), there is no change.
+- The provider may choose to mark the booking as **completed early**; the platform tracks the actual end time for analytics.
+- Edge case: If the user wants to remove a service that hasn’t started yet, the provider can simply reduce the block. No refund of platform fee; service fee for the removed service is not charged by the venue.
+
+---
+
+## Implementation Requirements (Follow Existing Code Patterns)
+
+All changes must stay within the monorepo’s structure:  
+- Backend routes in `api-server/src/routes/`  
+- Utilities in `api-server/src/utils/`  
+- Zod schemas in `lib/api-spec/schemas/`  
+- React components in `artifacts/admin-panel/src/`  
+- React Query hooks auto‑generated after spec update.
+
+### 1. API Endpoints
+
+#### 1.1 Modify Booking (Upgrade / Downgrade)

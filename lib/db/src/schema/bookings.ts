@@ -6,7 +6,7 @@ import { usersTable } from "./users";
 import { servicesTable, resourcesTable } from "./services";
 import { adminUsersTable } from "./admin-users";
 
-export const bookingStatusEnum = pgEnum("booking_status", ["upcoming", "completed", "cancelled", "no_show"]);
+export const bookingStatusEnum = pgEnum("booking_status", ["upcoming", "completed", "cancelled", "no_show", "delayed"]);
 export const noShowTypeEnum = pgEnum("no_show_type", ["late", "absent"]);
 
 export const bookingsTable = pgTable("bookings", {
@@ -23,6 +23,8 @@ export const bookingsTable = pgTable("bookings", {
   refundAmount: real("refund_amount"),
   compensationAmount: real("compensation_amount"),
   cancelledAt: timestamp("cancelled_at"),
+  actualDurationMinutes: integer("actual_duration_minutes"),
+  modifyNote: text("modify_note"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

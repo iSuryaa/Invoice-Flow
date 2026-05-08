@@ -28,5 +28,9 @@ export interface Booking {
   refundAmount?: number | null;
   /** @nullable */
   compensationAmount?: number | null;
+  /** @nullable */
+  actualDurationMinutes?: number | null;
+  /** @nullable */
+  modifyNote?: string | null;
   createdAt: string;
 }

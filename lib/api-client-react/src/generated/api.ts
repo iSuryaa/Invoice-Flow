@@ -44,6 +44,9 @@ import type {
   ListSuperUsersParams,
   LoginRequest,
   LoginResponse,
+  ModifyBookingConflictResponse,
+  ModifyBookingRequest,
+  ModifyBookingResponse,
   NoShowReport,
   NoShowRequest,
   PaginatedAuditLogs,
@@ -1746,6 +1749,97 @@ export const useMarkBookingNoShow = <
   TContext
 > => {
   return useMutation(getMarkBookingNoShowMutationOptions(options));
+};
+
+/**
+ * @summary Modify an in-visit booking duration (upgrade or downgrade)
+ */
+export const getModifyProviderBookingUrl = (bookingId: number) => {
+  return `/api/provider/bookings/${bookingId}/modify`;
+};
+
+export const modifyProviderBooking = async (
+  bookingId: number,
+  modifyBookingRequest: ModifyBookingRequest,
+  options?: RequestInit,
+): Promise<ModifyBookingResponse> => {
+  return customFetch<ModifyBookingResponse>(
+    getModifyProviderBookingUrl(bookingId),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(modifyBookingRequest),
+    },
+  );
+};
+
+export const getModifyProviderBookingMutationOptions = <
+  TError = ErrorType<ModifyBookingConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof modifyProviderBooking>>,
+    TError,
+    { bookingId: number; data: BodyType<ModifyBookingRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof modifyProviderBooking>>,
+  TError,
+  { bookingId: number; data: BodyType<ModifyBookingRequest> },
+  TContext
+> => {
+  const mutationKey = ["modifyProviderBooking"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof modifyProviderBooking>>,
+    { bookingId: number; data: BodyType<ModifyBookingRequest> }
+  > = (props) => {
+    const { bookingId, data } = props ?? {};
+
+    return modifyProviderBooking(bookingId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ModifyProviderBookingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof modifyProviderBooking>>
+>;
+export type ModifyProviderBookingMutationBody = BodyType<ModifyBookingRequest>;
+export type ModifyProviderBookingMutationError =
+  ErrorType<ModifyBookingConflictResponse>;
+
+/**
+ * @summary Modify an in-visit booking duration (upgrade or downgrade)
+ */
+export const useModifyProviderBooking = <
+  TError = ErrorType<ModifyBookingConflictResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof modifyProviderBooking>>,
+    TError,
+    { bookingId: number; data: BodyType<ModifyBookingRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof modifyProviderBooking>>,
+  TError,
+  { bookingId: number; data: BodyType<ModifyBookingRequest> },
+  TContext
+> => {
+  return useMutation(getModifyProviderBookingMutationOptions(options));
 };
 
 /**

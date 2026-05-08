@@ -83,13 +83,21 @@ export const GetProviderUpcomingBookingsResponseItem = zod.object({
   serviceName: zod.string(),
   slotTime: zod.string(),
   durationMinutes: zod.number(),
-  status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+  status: zod.enum([
+    "upcoming",
+    "completed",
+    "cancelled",
+    "no_show",
+    "delayed",
+  ]),
   noShowType: zod
     .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
     .nullish(),
   platformFee: zod.number(),
   refundAmount: zod.number().nullish(),
   compensationAmount: zod.number().nullish(),
+  actualDurationMinutes: zod.number().nullish(),
+  modifyNote: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const GetProviderUpcomingBookingsResponse = zod.array(
@@ -265,13 +273,21 @@ export const ListProviderBookingsResponseItem = zod.object({
   serviceName: zod.string(),
   slotTime: zod.string(),
   durationMinutes: zod.number(),
-  status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+  status: zod.enum([
+    "upcoming",
+    "completed",
+    "cancelled",
+    "no_show",
+    "delayed",
+  ]),
   noShowType: zod
     .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
     .nullish(),
   platformFee: zod.number(),
   refundAmount: zod.number().nullish(),
   compensationAmount: zod.number().nullish(),
+  actualDurationMinutes: zod.number().nullish(),
+  modifyNote: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const ListProviderBookingsResponse = zod.array(
@@ -296,13 +312,21 @@ export const GetProviderBookingResponse = zod.object({
   serviceName: zod.string(),
   slotTime: zod.string(),
   durationMinutes: zod.number(),
-  status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+  status: zod.enum([
+    "upcoming",
+    "completed",
+    "cancelled",
+    "no_show",
+    "delayed",
+  ]),
   noShowType: zod
     .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
     .nullish(),
   platformFee: zod.number(),
   refundAmount: zod.number().nullish(),
   compensationAmount: zod.number().nullish(),
+  actualDurationMinutes: zod.number().nullish(),
+  modifyNote: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -324,13 +348,21 @@ export const CancelProviderBookingResponse = zod.object({
   serviceName: zod.string(),
   slotTime: zod.string(),
   durationMinutes: zod.number(),
-  status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+  status: zod.enum([
+    "upcoming",
+    "completed",
+    "cancelled",
+    "no_show",
+    "delayed",
+  ]),
   noShowType: zod
     .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
     .nullish(),
   platformFee: zod.number(),
   refundAmount: zod.number().nullish(),
   compensationAmount: zod.number().nullish(),
+  actualDurationMinutes: zod.number().nullish(),
+  modifyNote: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -352,13 +384,21 @@ export const MarkBookingArrivedResponse = zod.object({
   serviceName: zod.string(),
   slotTime: zod.string(),
   durationMinutes: zod.number(),
-  status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+  status: zod.enum([
+    "upcoming",
+    "completed",
+    "cancelled",
+    "no_show",
+    "delayed",
+  ]),
   noShowType: zod
     .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
     .nullish(),
   platformFee: zod.number(),
   refundAmount: zod.number().nullish(),
   compensationAmount: zod.number().nullish(),
+  actualDurationMinutes: zod.number().nullish(),
+  modifyNote: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -384,14 +424,79 @@ export const MarkBookingNoShowResponse = zod.object({
   serviceName: zod.string(),
   slotTime: zod.string(),
   durationMinutes: zod.number(),
-  status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+  status: zod.enum([
+    "upcoming",
+    "completed",
+    "cancelled",
+    "no_show",
+    "delayed",
+  ]),
   noShowType: zod
     .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
     .nullish(),
   platformFee: zod.number(),
   refundAmount: zod.number().nullish(),
   compensationAmount: zod.number().nullish(),
+  actualDurationMinutes: zod.number().nullish(),
+  modifyNote: zod.string().nullish(),
   createdAt: zod.string(),
+});
+
+/**
+ * @summary Modify an in-visit booking duration (upgrade or downgrade)
+ */
+export const ModifyProviderBookingParams = zod.object({
+  bookingId: zod.coerce.number(),
+});
+
+export const modifyProviderBookingBodyForceAcceptDefault = false;
+
+export const ModifyProviderBookingBody = zod.object({
+  newDurationMinutes: zod
+    .number()
+    .describe("The new total duration for the booking in minutes"),
+  forceAccept: zod
+    .boolean()
+    .default(modifyProviderBookingBodyForceAcceptDefault)
+    .describe(
+      "If true, force the modification even if there are conflicts (marks conflicting bookings as delayed)",
+    ),
+  note: zod
+    .string()
+    .optional()
+    .describe("Optional note explaining the modification"),
+});
+
+export const ModifyProviderBookingResponse = zod.object({
+  booking: zod.object({
+    id: zod.number(),
+    providerId: zod.number(),
+    userId: zod.number(),
+    serviceId: zod.number(),
+    resourceId: zod.number().nullish(),
+    userName: zod.string(),
+    userPhone: zod.string(),
+    serviceName: zod.string(),
+    slotTime: zod.string(),
+    durationMinutes: zod.number(),
+    status: zod.enum([
+      "upcoming",
+      "completed",
+      "cancelled",
+      "no_show",
+      "delayed",
+    ]),
+    noShowType: zod
+      .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
+      .nullish(),
+    platformFee: zod.number(),
+    refundAmount: zod.number().nullish(),
+    compensationAmount: zod.number().nullish(),
+    actualDurationMinutes: zod.number().nullish(),
+    modifyNote: zod.string().nullish(),
+    createdAt: zod.string(),
+  }),
+  delayedBookingIds: zod.array(zod.number()),
 });
 
 /**
@@ -412,13 +517,21 @@ export const GetProviderNoShowReportResponse = zod.object({
       serviceName: zod.string(),
       slotTime: zod.string(),
       durationMinutes: zod.number(),
-      status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+      status: zod.enum([
+        "upcoming",
+        "completed",
+        "cancelled",
+        "no_show",
+        "delayed",
+      ]),
       noShowType: zod
         .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
         .nullish(),
       platformFee: zod.number(),
       refundAmount: zod.number().nullish(),
       compensationAmount: zod.number().nullish(),
+      actualDurationMinutes: zod.number().nullish(),
+      modifyNote: zod.string().nullish(),
       createdAt: zod.string(),
     }),
   ),
@@ -717,13 +830,21 @@ export const GetSuperUserResponse = zod.object({
       serviceName: zod.string(),
       slotTime: zod.string(),
       durationMinutes: zod.number(),
-      status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+      status: zod.enum([
+        "upcoming",
+        "completed",
+        "cancelled",
+        "no_show",
+        "delayed",
+      ]),
       noShowType: zod
         .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
         .nullish(),
       platformFee: zod.number(),
       refundAmount: zod.number().nullish(),
       compensationAmount: zod.number().nullish(),
+      actualDurationMinutes: zod.number().nullish(),
+      modifyNote: zod.string().nullish(),
       createdAt: zod.string(),
     }),
   ),
@@ -772,13 +893,21 @@ export const UpdateSuperUserResponse = zod.object({
       serviceName: zod.string(),
       slotTime: zod.string(),
       durationMinutes: zod.number(),
-      status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+      status: zod.enum([
+        "upcoming",
+        "completed",
+        "cancelled",
+        "no_show",
+        "delayed",
+      ]),
       noShowType: zod
         .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
         .nullish(),
       platformFee: zod.number(),
       refundAmount: zod.number().nullish(),
       compensationAmount: zod.number().nullish(),
+      actualDurationMinutes: zod.number().nullish(),
+      modifyNote: zod.string().nullish(),
       createdAt: zod.string(),
     }),
   ),
@@ -983,13 +1112,21 @@ export const ListSuperBookingsResponse = zod.object({
       serviceName: zod.string(),
       slotTime: zod.string(),
       durationMinutes: zod.number(),
-      status: zod.enum(["upcoming", "completed", "cancelled", "no_show"]),
+      status: zod.enum([
+        "upcoming",
+        "completed",
+        "cancelled",
+        "no_show",
+        "delayed",
+      ]),
       noShowType: zod
         .union([zod.literal("late"), zod.literal("absent"), zod.literal(null)])
         .nullish(),
       platformFee: zod.number(),
       refundAmount: zod.number().nullish(),
       compensationAmount: zod.number().nullish(),
+      actualDurationMinutes: zod.number().nullish(),
+      modifyNote: zod.string().nullish(),
       createdAt: zod.string(),
     }),
   ),
